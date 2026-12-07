@@ -16,10 +16,13 @@ import java.io.IOException;
 
 import app.notesr.R;
 import app.notesr.core.security.exception.DecryptionFailedException;
+import app.notesr.util.AccessibilityUtils;
 import dagger.hilt.android.AndroidEntryPoint;
 
 @AndroidEntryPoint
 public final class OpenTextFileActivity extends FileViewerActivityBase {
+
+    private EditText fileContentView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,6 +38,9 @@ public final class OpenTextFileActivity extends FileViewerActivityBase {
         applyInsets(findViewById(R.id.main));
 
         saveDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
+        fileContentView = findViewById(R.id.file_content_edit_text_view);
+
+        AccessibilityUtils.setAccessibilityDataSensitive(fileContentView);
         loadText();
     }
 
@@ -51,10 +57,7 @@ public final class OpenTextFileActivity extends FileViewerActivityBase {
 
                 String content = new String(fileService.read(fileInfo.getId()));
 
-                runOnUiThread(() -> {
-                    EditText field = findViewById(R.id.file_content_edit_text_view);
-                    field.setText(content);
-                });
+                runOnUiThread(() -> fileContentView.setText(content));
             } catch (IOException | DecryptionFailedException e) {
                 throw new RuntimeException(e);
             }
