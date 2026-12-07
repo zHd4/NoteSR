@@ -27,6 +27,7 @@ import app.notesr.activity.security.password.AppPasswordActivity;
 import app.notesr.core.security.SecretCache;
 import app.notesr.service.security.AppSecurityException;
 import app.notesr.service.security.AppSecurityService;
+import app.notesr.util.AccessibilityUtils;
 import app.notesr.util.ActivityUtils;
 import dagger.hilt.android.AndroidEntryPoint;
 import lombok.AccessLevel;
@@ -71,6 +72,8 @@ public final class KeyRecoveryActivity extends ActivityBase {
         activityUtils.disableBackButton();
 
         hexKeyField.setImeOptions(IME_FLAG_NO_PERSONALIZED_LEARNING);
+        AccessibilityUtils.setAccessibilityDataSensitive(hexKeyField);
+
         applyButton.setOnClickListener(getApplyButtonOnClickListener());
     }
 
