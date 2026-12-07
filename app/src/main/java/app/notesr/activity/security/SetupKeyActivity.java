@@ -36,6 +36,7 @@ import app.notesr.activity.DialogFactory;
 import app.notesr.core.security.SecretCache;
 import app.notesr.service.migration.DataVersionManager;
 import app.notesr.service.security.AppSecurityService;
+import app.notesr.util.AccessibilityUtils;
 import app.notesr.util.ActivityUtils;
 import dagger.hilt.android.AndroidEntryPoint;
 import lombok.Getter;
@@ -66,6 +67,7 @@ public final class SetupKeyActivity extends ActivityBase {
     @Inject
     DialogFactory dialogFactory;
 
+    private TextView keyView;
     private byte[] newKey;
 
     @Override
@@ -82,6 +84,9 @@ public final class SetupKeyActivity extends ActivityBase {
 
         importKeyLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(), getImportKeyCallback());
+
+        keyView = findViewById(R.id.hexKey);
+        AccessibilityUtils.setAccessibilityDataSensitive(keyView);
 
         newKey = appSecurityService.generateMasterKey();
         showKeyHex(newKey);
@@ -130,7 +135,6 @@ public final class SetupKeyActivity extends ActivityBase {
     private void showKeyHex(byte[] keyBytes) {
         char[] newHexKey = getKeyHexFromKeyBytes(keyBytes);
 
-        TextView keyView = findViewById(R.id.hexKey);
         keyView.setText(newHexKey, 0, newHexKey.length);
 
         if (getResources().getDisplayMetrics().heightPixels <= LOW_SCREEN_HEIGHT) {
@@ -140,7 +144,7 @@ public final class SetupKeyActivity extends ActivityBase {
 
     private View.OnClickListener copyKeyButtonOnClick() {
         return view -> {
-            String keyHex = ((TextView) findViewById(R.id.hexKey)).getText().toString();
+            String keyHex = keyView.getText().toString();
 
             activityUtils.copyToClipboard(keyHex);
             activityUtils.showToastMessage(getString(R.string.copied), Toast.LENGTH_SHORT);
@@ -196,7 +200,7 @@ public final class SetupKeyActivity extends ActivityBase {
     }
 
     private void wipeKeyView() {
-        TextView keyView = findViewById(R.id.hexKey);
+        keyView = findViewById(R.id.hexKey);
         CharSequence seq = keyView.getText();
 
         if (seq != null && seq.length() > 0) {
