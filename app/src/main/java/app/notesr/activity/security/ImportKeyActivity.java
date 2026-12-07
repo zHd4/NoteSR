@@ -28,6 +28,7 @@ import app.notesr.R;
 import app.notesr.activity.ActivityBase;
 import app.notesr.core.security.SecretCache;
 import app.notesr.core.util.CryptoSecretsValidator;
+import app.notesr.util.AccessibilityUtils;
 import app.notesr.util.ActivityUtils;
 import dagger.hilt.android.AndroidEntryPoint;
 import lombok.AccessLevel;
@@ -63,6 +64,7 @@ public final class ImportKeyActivity extends ActivityBase {
 
         keyField = findViewById(R.id.importKeyField);
         keyField.setImeOptions(IME_FLAG_NO_PERSONALIZED_LEARNING);
+        AccessibilityUtils.setAccessibilityDataSensitive(keyField);
 
         Button importKeyButton = findViewById(R.id.importKeyButton);
         importKeyButton.setOnClickListener(importKeyButtonOnClick());
