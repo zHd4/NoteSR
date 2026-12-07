@@ -34,6 +34,7 @@ import app.notesr.activity.file.FilesListActivity;
 import app.notesr.service.file.FileService;
 import app.notesr.data.model.Note;
 import app.notesr.service.note.NoteService;
+import app.notesr.util.AccessibilityUtils;
 import io.noties.markwon.Markwon;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
@@ -164,6 +165,10 @@ public final class OpenNoteActivity extends ActivityBase {
 
         nameField.setImeOptions(IME_FLAG_NO_PERSONALIZED_LEARNING);
         textField.setImeOptions(IME_FLAG_NO_PERSONALIZED_LEARNING);
+
+        AccessibilityUtils.setAccessibilityDataSensitive(nameField);
+        AccessibilityUtils.setAccessibilityDataSensitive(textField);
+        AccessibilityUtils.setAccessibilityDataSensitive(markdownViewer);
 
         nameField.setText(note.getName());
         textField.setText(note.getText());
