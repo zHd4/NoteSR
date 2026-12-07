@@ -5,6 +5,7 @@
 
 package app.notesr.activity.note.list;
 
+import static androidx.core.view.inputmethod.EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING;
 import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.Executors.newSingleThreadExecutor;
 
@@ -43,6 +44,7 @@ import app.notesr.activity.security.LockAction;
 import app.notesr.data.model.Note;
 import app.notesr.service.note.NoteService;
 import app.notesr.service.security.AppSecurityService;
+import app.notesr.util.AccessibilityUtils;
 import dagger.hilt.android.AndroidEntryPoint;
 
 import java.util.HashMap;
@@ -59,37 +61,57 @@ public final class NotesListActivity extends ActivityBase {
 
     private static final String TAG = NotesListActivity.class.getSimpleName();
 
-    /** Delay, in milliseconds, before a changed search query is applied. */
+    /**
+     * Delay, in milliseconds, before a changed search query is applied.
+     */
     private static final int SEARCH_DELAY = 300;
 
-    /** Actions indexed by their corresponding options-menu item IDs. */
+    /**
+     * Actions indexed by their corresponding options-menu item IDs.
+     */
     private final SparseArray<Runnable> menuActions = new SparseArray<>();
 
-    /** Maps each note's decimal ID to its database note ID. */
+    /**
+     * Maps each note's decimal ID to its database note ID.
+     */
     private final Map<Long, String> notesIdsMap = new HashMap<>();
 
-    /** Schedules debounced search work on the main thread. */
+    /**
+     * Schedules debounced search work on the main thread.
+     */
     private final Handler searchHandler = new Handler(Looper.getMainLooper());
 
-    /** Provides app security operations used by this activity. */
+    /**
+     * Provides app security operations used by this activity.
+     */
     @Inject
     AppSecurityService appSecurityService;
 
-    /** Provides access to stored notes and note searches. */
+    /**
+     * Provides access to stored notes and note searches.
+     */
     @Inject
     NoteService noteService;
 
-    /** Creates themed dialogs displayed by this activity. */
+    /**
+     * Creates themed dialogs displayed by this activity.
+     */
     @Inject
     DialogFactory dialogFactory;
 
-    /** Launches the note editor and receives its result. */
+    /**
+     * Launches the note editor and receives its result.
+     */
     private ActivityResultLauncher<Intent> noteEditorLauncher;
 
-    /** Locks the app in response to the lock action or back navigation. */
+    /**
+     * Locks the app in response to the lock action or back navigation.
+     */
     private LockAction lockAction;
 
-    /** Starts the flow for generating a new encryption key. */
+    /**
+     * Starts the flow for generating a new encryption key.
+     */
     private GenerateNewKeyAction generateNewKeyAction;
 
     /**
@@ -163,6 +185,9 @@ public final class NotesListActivity extends ActivityBase {
 
         SearchView searchView = (SearchView) menu.findItem(R.id.searchNotesButton).getActionView();
         requireNonNull(searchView, "SearchView is null");
+
+        searchView.setImeOptions(IME_FLAG_NO_PERSONALIZED_LEARNING);
+        AccessibilityUtils.setAccessibilityDataSensitive(searchView);
 
         searchView.setMaxWidth(Integer.MAX_VALUE);
         searchView.setOnQueryTextListener(getSearchQueryListener());
@@ -252,7 +277,9 @@ public final class NotesListActivity extends ActivityBase {
         };
     }
 
-    /** Loads all notes and displays them in the list. */
+    /**
+     * Loads all notes and displays them in the list.
+     */
     private void loadNotes() {
         loadNotes(null);
     }
@@ -331,7 +358,9 @@ public final class NotesListActivity extends ActivityBase {
         };
     }
 
-    /** Opens the note editor to create a new note. */
+    /**
+     * Opens the note editor to create a new note.
+     */
     private void createNewNote() {
         openNote(null);
     }
@@ -352,10 +381,13 @@ public final class NotesListActivity extends ActivityBase {
         noteEditorLauncher.launch(intent);
     }
 
-    /** Starts the authentication flow for changing the app password. */
+    /**
+     * Starts the authentication flow for changing the app password.
+     */
     private void startChangePasswordActivity() {
         Intent intent = new Intent(getApplicationContext(), AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.CHANGE_PASSWORD.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.CHANGE_PASSWORD.getModeName());
         startActivity(intent);
     }
 
