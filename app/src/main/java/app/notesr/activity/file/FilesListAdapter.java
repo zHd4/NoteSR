@@ -20,6 +20,7 @@ import androidx.annotation.NonNull;
 import app.notesr.activity.ElementListAdapter;
 import app.notesr.R;
 import app.notesr.data.model.FileInfo;
+import app.notesr.util.AccessibilityUtils;
 
 import java.text.DecimalFormat;
 import java.util.List;
@@ -35,7 +36,7 @@ public final class FilesListAdapter extends ElementListAdapter<FileInfo> {
     );
 
     private static String toReadableSize(long size) {
-        String[] units = new String[] {"B", "KB", "MB", "GB", "TB", "PB", "EB"};
+        String[] units = new String[]{"B", "KB", "MB", "GB", "TB", "PB", "EB"};
 
         if (size > 0) {
             int digitGroups = (int) (Math.log10(size) / Math.log10(1024));
@@ -69,6 +70,11 @@ public final class FilesListAdapter extends ElementListAdapter<FileInfo> {
             TextView updateAtView = view.findViewById(R.id.fileUpdatedAtTextView);
 
             ImageView iconView = view.findViewById(R.id.fileIconImageView);
+
+            AccessibilityUtils.setAccessibilityDataSensitive(nameView);
+            AccessibilityUtils.setAccessibilityDataSensitive(sizeView);
+            AccessibilityUtils.setAccessibilityDataSensitive(updateAtView);
+            AccessibilityUtils.setAccessibilityDataSensitive(iconView);
 
             nameView.setText(fileInfo.getName());
             sizeView.setText(toReadableSize(fileInfo.getSize()));
