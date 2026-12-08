@@ -9,13 +9,13 @@
     android:background="@color/activity_background">
 
     <TextView
-        android:id="@+id/setupKeyTopLabel"
+        android:id="@+id/label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/backup_this_private_key_to_safe_place"
         android:textColor="@color/text_color"
         android:textSize="18sp"
-        app:layout_constraintBottom_toTopOf="@+id/loseKeyWarning"
+        app:layout_constraintBottom_toTopOf="@+id/keyLoseWarning"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.495"
         app:layout_constraintStart_toStartOf="parent"
@@ -23,7 +23,7 @@
         app:layout_constraintVertical_bias="1.0" />
 
     <TextView
-        android:id="@+id/loseKeyWarning"
+        android:id="@+id/keyLoseWarning"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="40dp"
@@ -55,7 +55,7 @@
         app:layout_constraintVertical_bias="0.36" />
 
     <Button
-        android:id="@+id/copyAesKeyHex"
+        android:id="@+id/copyHexKey"
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:layout_marginStart="16dp"
@@ -64,12 +64,12 @@
         android:background="@drawable/button"
         android:text="@string/copy_to_clipboard"
         android:textColor="@color/text_color"
-        app:layout_constraintBottom_toTopOf="@+id/importHexKeyButton"
+        app:layout_constraintBottom_toTopOf="@+id/importHexKey"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
     <Button
-        android:id="@+id/importHexKeyButton"
+        android:id="@+id/importHexKey"
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:layout_marginStart="16dp"
@@ -78,12 +78,12 @@
         android:background="@drawable/button"
         android:text="@string/import_text"
         android:textColor="@color/text_color"
-        app:layout_constraintBottom_toTopOf="@+id/keySetupNextButton"
+        app:layout_constraintBottom_toTopOf="@+id/next"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
     <Button
-        android:id="@+id/keySetupNextButton"
+        android:id="@+id/next"
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:layout_marginStart="16dp"

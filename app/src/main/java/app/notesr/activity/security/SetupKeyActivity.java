@@ -91,9 +91,9 @@ public final class SetupKeyActivity extends ActivityBase {
         newKey = appSecurityService.generateMasterKey();
         showKeyHex(newKey);
 
-        Button copyToClipboardButton = findViewById(R.id.copyAesKeyHex);
-        Button importButton = findViewById(R.id.importHexKeyButton);
-        Button nextButton = findViewById(R.id.keySetupNextButton);
+        Button copyToClipboardButton = findViewById(R.id.copyHexKey);
+        Button importButton = findViewById(R.id.importHexKey);
+        Button nextButton = findViewById(R.id.next);
 
         copyToClipboardButton.setOnClickListener(copyKeyButtonOnClick());
         importButton.setOnClickListener(importKeyButtonOnClick());
