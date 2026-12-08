@@ -13,12 +13,21 @@ import app.notesr.activity.security.password.AppPasswordActivity;
 import app.notesr.service.security.AppSecurityService;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Performs the app lock action by logging out the current user and
+ * redirecting to the authentication screen.
+ */
 @RequiredArgsConstructor
 public final class LockAction {
 
     private final ActivityBase activity;
     private final AppSecurityService appSecurityService;
 
+    /**
+     * Locks the app.
+     *
+     * @see AppSecurityService#logout()
+     */
     public void lock() {
         appSecurityService.logout();
 
