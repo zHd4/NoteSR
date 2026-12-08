@@ -7,6 +7,7 @@ package app.notesr.activity;
 
 import android.content.Intent;
 import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.MenuItem;
@@ -46,6 +47,7 @@ public class ActivityBase extends AppCompatActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
 
         enableWindowProtection();
+        hideOverlayWindows();
     }
 
     @Override
@@ -125,5 +127,16 @@ public class ActivityBase extends AppCompatActivity {
     void enableWindowProtection() {
         int windowFlag = WindowManager.LayoutParams.FLAG_SECURE;
         getWindow().setFlags(windowFlag, windowFlag);
+    }
+
+    /**
+     * Prevents overlay windows from being displayed on top of this activity's window.
+     *
+     * <p>Only takes effect on Android 12 (API level 31) and newer.
+     */
+    void hideOverlayWindows() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getWindow().setHideOverlayWindows(true);
+        }
     }
 }
