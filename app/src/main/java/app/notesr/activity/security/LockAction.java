@@ -25,7 +25,8 @@ public final class LockAction {
         Context context = activity.getApplicationContext();
         Intent appPasswordActivityIntent = new Intent(context, AppPasswordActivity.class)
                 .putExtra(AppPasswordActivity.EXTRA_MODE,
-                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
 
         activity.startActivity(appPasswordActivityIntent);
         activity.finish();
