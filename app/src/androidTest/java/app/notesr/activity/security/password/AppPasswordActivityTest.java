@@ -8,6 +8,7 @@ package app.notesr.activity.security.password;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,6 +22,10 @@ import static java.util.Objects.requireNonNull;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
+import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -36,6 +41,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.List;
 import java.util.Map;
 
 import app.notesr.R;
@@ -96,6 +102,72 @@ public class AppPasswordActivityTest {
             }
 
             assertTrue("Keyboard should contain the test character " + character, keyFound);
+        }
+    }
+
+    private Button findKey(AppPasswordActivity activity, String keyText) {
+        LinearLayout keyboardContainer = activity.findViewById(R.id.keyboardContainer);
+
+        for (int rowIndex = 0; rowIndex < keyboardContainer.getChildCount(); rowIndex++) {
+            LinearLayout row = (LinearLayout) keyboardContainer.getChildAt(rowIndex);
+
+            for (int keyIndex = 0; keyIndex < row.getChildCount(); keyIndex++) {
+                Button key = (Button) row.getChildAt(keyIndex);
+
+                if (keyText.equals(key.getText().toString())) {
+                    return key;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private void assertGenericAccessibilityOutput(Button key) {
+        AccessibilityNodeInfo node = key.createAccessibilityNodeInfo();
+        assertEquals("Key should expose only its generic content description",
+                "Key", node.getContentDescription().toString());
+        assertNull("Password character must not be exposed as node text", node.getText());
+        assertTrue("Key should remain actionable to accessibility services",
+                node.isClickable());
+
+        AccessibilityEvent event = new AccessibilityEvent();
+        event.setEventType(AccessibilityEvent.TYPE_VIEW_FOCUSED);
+        key.dispatchPopulateAccessibilityEvent(event);
+        assertEquals("Accessibility event should expose only the generic label",
+                List.of("Key"), event.getText());
+    }
+
+    private void assertAllRenderedKeysExposeGenericAccessibilityOutput(
+            AppPasswordActivity activity) {
+
+        LinearLayout keyboardContainer = activity.findViewById(R.id.keyboardContainer);
+        for (int rowIndex = 0; rowIndex < keyboardContainer.getChildCount(); rowIndex++) {
+            LinearLayout row = (LinearLayout) keyboardContainer.getChildAt(rowIndex);
+
+            for (int keyIndex = 0; keyIndex < row.getChildCount(); keyIndex++) {
+                Button key = (Button) row.getChildAt(keyIndex);
+                assertGenericAccessibilityOutput(key);
+            }
+        }
+    }
+
+    private void assertAllRenderedKeysAccessibilitySensitive(
+            AppPasswordActivity activity) {
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return;
+        }
+
+        LinearLayout keyboardContainer = activity.findViewById(R.id.keyboardContainer);
+        for (int rowIndex = 0; rowIndex < keyboardContainer.getChildCount(); rowIndex++) {
+            LinearLayout row = (LinearLayout) keyboardContainer.getChildAt(rowIndex);
+
+            for (int keyIndex = 0; keyIndex < row.getChildCount(); keyIndex++) {
+                View key = row.getChildAt(keyIndex);
+                assertTrue("Every rendered password key should be accessibility data sensitive",
+                        key.isAccessibilityDataSensitive());
+            }
         }
     }
 
@@ -216,6 +288,68 @@ public class AppPasswordActivityTest {
                                 key.getText().toString());
                     }
                 }
+            });
+        }
+    }
+
+    @Test
+    public void testAllAlphaNumericKeysExposeGenericAccessibilityOutput() {
+        Intent intent = new Intent(context, AppPasswordActivity.class)
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+
+        try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
+            scenario.onActivity(this::assertAllRenderedKeysExposeGenericAccessibilityOutput);
+        }
+    }
+
+    @Test
+    public void testRebuiltKeysExposeGenericAccessibilityOutput() {
+        Intent intent = new Intent(context, AppPasswordActivity.class)
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+
+        try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
+            scenario.onActivity(activity -> {
+                activity.findViewById(R.id.capsButton).performClick();
+
+                Button uppercaseKey = findKey(activity, "A");
+                assertNotNull("Caps Lock rebuild should contain an uppercase letter", uppercaseKey);
+                assertAllRenderedKeysExposeGenericAccessibilityOutput(activity);
+
+                activity.findViewById(R.id.changeKeyboardLayoutButton).performClick();
+
+                Button symbolKey = findKey(activity, "@");
+                assertNotNull("Symbol layout rebuild should contain an at sign", symbolKey);
+                assertAllRenderedKeysExposeGenericAccessibilityOutput(activity);
+
+                activity.findViewById(R.id.changeKeyboardLayoutButton).performClick();
+
+                Button alphaKey = findKey(activity, "A");
+                assertNotNull("Toggling back should rebuild the alphanumeric keyboard", alphaKey);
+                assertAllRenderedKeysExposeGenericAccessibilityOutput(activity);
+            });
+        }
+    }
+
+    @Test
+    public void testRenderedKeysAreAccessibilityDataSensitiveOnAndroid14() {
+        Intent intent = new Intent(context, AppPasswordActivity.class)
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+
+        try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
+            scenario.onActivity(activity -> {
+                assertAllRenderedKeysAccessibilitySensitive(activity);
+
+                activity.findViewById(R.id.capsButton).performClick();
+                assertAllRenderedKeysAccessibilitySensitive(activity);
+
+                activity.findViewById(R.id.changeKeyboardLayoutButton).performClick();
+                assertAllRenderedKeysAccessibilitySensitive(activity);
+
+                activity.findViewById(R.id.changeKeyboardLayoutButton).performClick();
+                assertAllRenderedKeysAccessibilitySensitive(activity);
             });
         }
     }
