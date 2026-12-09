@@ -12,7 +12,6 @@ jobs:
     env:
       GRADLE_OPTS: -Xmx4g
       ADB_INSTALL_TIMEOUT: 30
-      ANDROID_I_WANT_MY_TCG: "yes"
 
     steps:
       - name: Checkout
@@ -61,6 +60,15 @@ jobs:
 
           chmod +x wait-for-android.sh
 
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+          ls -l /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+
       - name: Run connected tests
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
@@ -69,9 +77,8 @@ jobs:
           target: default
           profile: pixel_4
 
+          disable-linux-hw-accel: false
           emulator-boot-timeout: 1800
-
-          disable-spellchecker: true
 
           emulator-options: >-
             -no-window
