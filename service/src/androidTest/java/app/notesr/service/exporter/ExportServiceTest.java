@@ -6,6 +6,7 @@
 package app.notesr.service.exporter;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static java.util.UUID.randomUUID;
@@ -27,6 +28,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import app.notesr.core.security.crypto.AesCryptor;
 import app.notesr.core.security.crypto.AesGcmCryptor;
@@ -50,6 +53,7 @@ public class ExportServiceTest {
     private File outputFile;
     private ExportStatusHolder statusHolder;
     private ExportService exportService;
+    private CountDownLatch exportingDataLatch;
 
     @Before
     public void setUp() {
@@ -68,7 +72,11 @@ public class ExportServiceTest {
         noteService = new NoteService(db);
         fileService = new FileService(context, db, cryptor, filesUtils);
         outputFile = new File(context.getCacheDir(), randomUUID() + "_test.backup");
+        exportingDataLatch = new CountDownLatch(1);
         statusHolder = new ExportStatusHolder((progress, status) -> {
+            if (status == ExportStatus.EXPORTING_DATA) {
+                exportingDataLatch.countDown();
+            }
         });
 
         exportService = new ExportService(cryptoSecrets, TEST_APP_VERSION,
@@ -95,7 +103,8 @@ public class ExportServiceTest {
         }
 
         assertTrue("Output file should exist", outputFile.exists());
-        assertEquals("Export status should be DONE", ExportStatus.DONE, statusHolder.getStatus());
+        assertEquals("Export status should be DONE",
+                ExportStatus.DONE, statusHolder.getStatus());
         assertEquals("Progress should be 100", 100, statusHolder.getProgress());
     }
 
@@ -112,13 +121,15 @@ public class ExportServiceTest {
                 // Ignore
             }
         });
+
         exportThread.start();
 
         try {
-            Thread.sleep(100);
+            assertTrue("Export should reach EXPORTING_DATA",
+                    exportingDataLatch.await(5, TimeUnit.SECONDS));
 
             exportService.cancel();
-            exportThread.join();
+            exportThread.join(5000);
         } catch (InterruptedException e) {
             fail("Test interrupted");
         }
@@ -130,7 +141,9 @@ public class ExportServiceTest {
                 // Ignore
             }
         }
-        assertEquals("Export status should be CANCELED", ExportStatus.CANCELED, statusHolder.getStatus());
+
+        assertEquals("Export status should be CANCELED",
+                ExportStatus.CANCELED, statusHolder.getStatus());
     }
 
     private Note createTestNote() {

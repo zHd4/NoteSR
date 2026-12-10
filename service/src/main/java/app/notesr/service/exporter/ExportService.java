@@ -16,6 +16,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 
@@ -55,11 +56,11 @@ public final class ExportService {
     private int exportedEntities;
 
     public void doExport(OutputStream outputStream) {
-        if (db.getNoteDao().getRowsCount() == 0) {
-            throw new DataNotFoundException("No notes in table");
-        }
-
         try {
+            if (db.getNoteDao().getRowsCount() == 0) {
+                throw new DataNotFoundException("No notes in table");
+            }
+
             tempArchive = new File(context.getCacheDir(), randomUUID().toString() + ".zip");
 
             statusHolder.setStatus(ExportStatus.INITIALIZING);
@@ -75,7 +76,10 @@ public final class ExportService {
             }
 
             statusHolder.setStatus(ExportStatus.ENCRYPTING_DATA);
+            checkCancelled();
+
             encryptFinalFile(backupEncryptor, outputStream);
+            checkCancelled();
 
             statusHolder.setProgress(100);
             statusHolder.setStatus(ExportStatus.DONE);
@@ -94,7 +98,7 @@ public final class ExportService {
     }
 
     public void cancel() {
-        statusHolder.setStatus(ExportStatus.CANCELLING);
+        statusHolder.requestCancel();
     }
 
     private void exportVersion(BackupZipper zipper) throws IOException {
@@ -150,7 +154,21 @@ public final class ExportService {
             throws IOException, EncryptionFailedException {
 
         try (var fileInputStream = new FileInputStream(tempArchive)) {
-            encryptor.encrypt(fileInputStream, outputStream);
+            var cancellableOutputStream = new FilterOutputStream(outputStream) {
+                @Override
+                public void write(int value) throws IOException {
+                    checkCancelled();
+                    out.write(value);
+                }
+
+                @Override
+                public void write(byte[] bytes, int offset, int length) throws IOException {
+                    checkCancelled();
+                    out.write(bytes, offset, length);
+                }
+            };
+
+            encryptor.encrypt(fileInputStream, cancellableOutputStream);
         }
     }
 
@@ -159,10 +177,9 @@ public final class ExportService {
     }
 
     private void checkCancelled() {
-        var status = statusHolder.getStatus();
-
-        if (status == ExportStatus.CANCELLING) {
+        if (statusHolder.isCancelRequested()) {
             try {
+                statusHolder.setStatus(ExportStatus.WIPING_TEMP_DATA);
                 TempDataWiper.wipeTempData(tempArchive);
 
                 throw new ExportCancelledException();

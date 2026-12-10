@@ -16,18 +16,52 @@ public final class ExportStatusHolder {
     private final BiConsumer<Integer, ExportStatus> onUpdate;
 
     @Getter
-    private int progress;
+    private volatile int progress;
 
     @Getter
-    private ExportStatus status;
+    private volatile ExportStatus status;
 
-    public void setProgress(int progress) {
+    @Getter
+    private volatile boolean cancelRequested;
+
+    public synchronized void setProgress(int progress) {
         this.progress = progress;
         onUpdate.accept(progress, status);
     }
 
-    public void setStatus(ExportStatus status) {
+    public synchronized void setStatus(ExportStatus status) {
+        if (isTerminal(this.status)) {
+            return;
+        }
+
+        if (cancelRequested) {
+            if (status == ExportStatus.CANCELED || status == ExportStatus.ERROR) {
+                this.status = status;
+                onUpdate.accept(progress, status);
+            } else if (status == ExportStatus.DONE) {
+                this.status = ExportStatus.CANCELED;
+                onUpdate.accept(progress, ExportStatus.CANCELED);
+            }
+
+            return;
+        }
+
         this.status = status;
         onUpdate.accept(progress, status);
+    }
+
+    public synchronized void requestCancel() {
+        cancelRequested = true;
+
+        if (!isTerminal(status)) {
+            status = ExportStatus.CANCELLING;
+            onUpdate.accept(progress, status);
+        }
+    }
+
+    private boolean isTerminal(ExportStatus candidate) {
+        return candidate == ExportStatus.DONE
+                || candidate == ExportStatus.CANCELED
+                || candidate == ExportStatus.ERROR;
     }
 }
