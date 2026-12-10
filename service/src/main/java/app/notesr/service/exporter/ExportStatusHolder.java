@@ -34,14 +34,18 @@ public final class ExportStatusHolder {
             return;
         }
 
+        if (isTerminal(status)) {
+            if (status == ExportStatus.DONE && cancelRequested) {
+                setTerminalStatus(ExportStatus.CANCELED);
+            } else {
+                setTerminalStatus(status);
+            }
+
+            return;
+        }
+
         if (cancelRequested) {
-            if (status == ExportStatus.CANCELED || status == ExportStatus.ERROR) {
-                this.status = status;
-                onUpdate.accept(progress, status);
-            } else if (status == ExportStatus.DONE) {
-                this.status = ExportStatus.CANCELED;
-                onUpdate.accept(progress, ExportStatus.CANCELED);
-            } else if (status == ExportStatus.WIPING_TEMP_DATA
+            if (status == ExportStatus.WIPING_TEMP_DATA
                     && (this.status == ExportStatus.CANCELLING
                     || this.status == ExportStatus.WIPING_TEMP_DATA)) {
                 this.status = ExportStatus.WIPING_TEMP_DATA;
@@ -55,6 +59,25 @@ public final class ExportStatusHolder {
         onUpdate.accept(progress, status);
     }
 
+    public synchronized boolean complete() {
+        if (isTerminal(status) || cancelRequested) {
+            return false;
+        }
+
+        progress = 100;
+        setTerminalStatus(ExportStatus.DONE);
+
+        return true;
+    }
+
+    public synchronized void markCanceled() {
+        setTerminalStatus(ExportStatus.CANCELED);
+    }
+
+    public synchronized void markError() {
+        setTerminalStatus(ExportStatus.ERROR);
+    }
+
     public synchronized void requestCancel() {
         cancelRequested = true;
 
@@ -62,6 +85,15 @@ public final class ExportStatusHolder {
             status = ExportStatus.CANCELLING;
             onUpdate.accept(progress, status);
         }
+    }
+
+    private void setTerminalStatus(ExportStatus status) {
+        if (isTerminal(this.status)) {
+            return;
+        }
+
+        this.status = status;
+        onUpdate.accept(progress, status);
     }
 
     private boolean isTerminal(ExportStatus candidate) {

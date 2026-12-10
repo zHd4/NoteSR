@@ -79,15 +79,15 @@ public final class ExportService {
             checkCancelled();
 
             encryptFinalFile(backupEncryptor, outputStream);
-            checkCancelled();
 
-            statusHolder.setProgress(100);
-            statusHolder.setStatus(ExportStatus.DONE);
+            if (!statusHolder.complete()) {
+                checkCancelled();
+            }
         } catch (ExportCancelledException e) {
-            statusHolder.setStatus(ExportStatus.CANCELED);
+            statusHolder.markCanceled();
         } catch (Throwable e) {
             Log.e(TAG, "Export failed", e);
-            statusHolder.setStatus(ExportStatus.ERROR);
+            statusHolder.markError();
         } finally {
             try {
                 deleteFile(tempArchive);
