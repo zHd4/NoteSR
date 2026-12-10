@@ -41,6 +41,11 @@ public final class ExportStatusHolder {
             } else if (status == ExportStatus.DONE) {
                 this.status = ExportStatus.CANCELED;
                 onUpdate.accept(progress, ExportStatus.CANCELED);
+            } else if (status == ExportStatus.WIPING_TEMP_DATA
+                    && (this.status == ExportStatus.CANCELLING
+                    || this.status == ExportStatus.WIPING_TEMP_DATA)) {
+                this.status = ExportStatus.WIPING_TEMP_DATA;
+                onUpdate.accept(progress, ExportStatus.WIPING_TEMP_DATA);
             }
 
             return;
