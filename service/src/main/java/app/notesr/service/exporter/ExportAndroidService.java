@@ -62,6 +62,9 @@ public final class ExportAndroidService extends AndroidService implements Runnab
     private ExportService exportService;
 
     @Nullable
+    private BroadcastReceiver cancelSignalReceiver;
+
+    @Nullable
     @Override
     public IBinder onBind(Intent intent) {
         return null;
@@ -132,10 +135,12 @@ public final class ExportAndroidService extends AndroidService implements Runnab
             if (outputStream == null) {
                 throw new IOException("Could not open output stream for URI: " + outputUri);
             }
+
             exportService.doExport(outputStream);
         } catch (IOException e) {
             throw new RuntimeException(e);
         } finally {
+            unregisterCancelSignalReceiver();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
         }
@@ -147,12 +152,22 @@ public final class ExportAndroidService extends AndroidService implements Runnab
     }
 
     private void registerCancelSignalReceiver() {
-        LocalBroadcastManager.getInstance(this).registerReceiver(new BroadcastReceiver() {
+        cancelSignalReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
                 exportService.cancel();
             }
-        }, new IntentFilter(CANCEL_EXPORT_SIGNAL));
+        };
+
+        LocalBroadcastManager.getInstance(this).registerReceiver(
+                cancelSignalReceiver, new IntentFilter(CANCEL_EXPORT_SIGNAL));
+    }
+
+    private void unregisterCancelSignalReceiver() {
+        if (cancelSignalReceiver != null) {
+            LocalBroadcastManager.getInstance(this).unregisterReceiver(cancelSignalReceiver);
+            cancelSignalReceiver = null;
+        }
     }
 
     private ExportService getExportService(
