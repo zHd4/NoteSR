@@ -17,6 +17,7 @@ import android.content.pm.ServiceInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
+import android.provider.DocumentsContract;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -92,7 +93,7 @@ public final class ExportAndroidService extends AndroidService implements Runnab
         requireNonNull(appVersion, "App version not provided");
         requireNonNull(outputUri, "Output URI not provided");
 
-        exportService = getExportService(this::onUpdateCallback, appVersion);
+        exportService = getExportService(this::onStatusUpdateCallback, appVersion);
 
         Thread thread = new Thread(this);
         thread.start();
@@ -118,7 +119,7 @@ public final class ExportAndroidService extends AndroidService implements Runnab
                 new ExportAndroidServiceStarter.Payload(appVersion, outputUri));
     }
 
-    private void onUpdateCallback(Integer progress, ExportStatus status) {
+    private void onStatusUpdateCallback(Integer progress, ExportStatus status) {
         var broadcast = new Intent(BROADCAST_ACTION)
                 .putExtra(EXTRA_STATUS, status)
                 .putExtra(EXTRA_PROGRESS, progress);
@@ -132,15 +133,7 @@ public final class ExportAndroidService extends AndroidService implements Runnab
         registerCancelSignalReceiver();
 
         try {
-            exportService.doExport(() -> {
-                OutputStream outputStream = getContentResolver().openOutputStream(uri);
-
-                if (outputStream == null) {
-                    throw new IOException("Could not open output stream for URI: " + outputUri);
-                }
-
-                return outputStream;
-            });
+            exportService.doExport(getExportOutputDestination(uri));
         } finally {
             unregisterCancelSignalReceiver();
             stopForeground(STOP_FOREGROUND_REMOVE);
@@ -196,5 +189,28 @@ public final class ExportAndroidService extends AndroidService implements Runnab
                 fileService,
                 statusHolder
         );
+    }
+
+    private ExportService.OutputDestination getExportOutputDestination(Uri parsedOutputUri) {
+        return new ExportService.OutputDestination() {
+            @Override
+            public OutputStream open() throws IOException {
+                OutputStream outputStream = getContentResolver().openOutputStream(parsedOutputUri);
+
+                if (outputStream == null) {
+                    throw new IOException("Could not open export output stream for URI: "
+                            + outputUri);
+                }
+
+                return outputStream;
+            }
+
+            @Override
+            public void rollback() throws IOException {
+                if (!DocumentsContract.deleteDocument(getContentResolver(), parsedOutputUri)) {
+                    throw new IOException("Failed to remove incomplete export: " + outputUri);
+                }
+            }
+        };
     }
 }

@@ -58,7 +58,7 @@ public final class ExportService {
     private File tempEncryptedBackup;
     private int exportedEntities;
 
-    public void doExport(OutputStreamFactory outputStreamFactory) {
+    public void doExport(OutputDestination outputDestination) {
         try {
             if (db.getNoteDao().getRowsCount() == 0) {
                 throw new DataNotFoundException("No notes in table");
@@ -92,9 +92,7 @@ public final class ExportService {
             statusHolder.setStatus(ExportStatus.PUBLISHING_OUTPUT);
             checkCancelled();
 
-            try (OutputStream outputStream = outputStreamFactory.open()) {
-                copyEncryptedBackup(outputStream);
-            }
+            atomicCopyEncryptedBackup(outputDestination);
 
             if (!statusHolder.complete()) {
                 throw new IllegalStateException("Unable to complete export");
@@ -110,9 +108,10 @@ public final class ExportService {
         }
     }
 
-    @FunctionalInterface
-    public interface OutputStreamFactory {
+    public interface OutputDestination {
         OutputStream open() throws IOException;
+
+        void rollback() throws IOException;
     }
 
     public void cancel() {
@@ -187,6 +186,23 @@ public final class ExportService {
             };
 
             encryptor.encrypt(fileInputStream, cancellableOutputStream);
+        }
+    }
+
+    private void atomicCopyEncryptedBackup(OutputDestination outputDestination) throws Throwable {
+        try {
+            try (OutputStream outputStream = outputDestination.open()) {
+                copyEncryptedBackup(outputStream);
+            }
+        } catch (Throwable publishFailure) {
+            try {
+                outputDestination.rollback();
+            } catch (Throwable rollbackFailure) {
+                publishFailure.addSuppressed(rollbackFailure);
+                Log.e(TAG, "Failed to remove incomplete export destination", rollbackFailure);
+            }
+
+            throw publishFailure;
         }
     }
 

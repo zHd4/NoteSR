@@ -27,6 +27,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.concurrent.CountDownLatch;
@@ -100,7 +101,7 @@ public class ExportServiceTest {
         fileService.importFileInfo(fileInfo);
         fileService.saveFileData(fileInfo.getId(), getTestFileDataInputStream());
 
-        exportService.doExport(() -> new FileOutputStream(outputFile));
+        exportService.doExport(createFileOutputDestination());
 
         assertTrue("Output file should exist", outputFile.exists());
         assertEquals("Export status should be DONE",
@@ -109,7 +110,7 @@ public class ExportServiceTest {
     }
 
     @Test
-    public void testCancelledExportLeavesDestinationUnchanged() throws IOException {
+    public void testCancelledExportLeavesDestinationUnchanged() throws Exception {
         for (int i = 0; i < 100; i++) {
             noteService.save(createTestNote());
         }
@@ -118,13 +119,7 @@ public class ExportServiceTest {
         Files.write(outputFile.toPath(), existingContent);
         AtomicBoolean outputStreamOpened = new AtomicBoolean();
 
-        Thread exportThread = new Thread(() -> {
-            exportService.doExport(() -> {
-                outputStreamOpened.set(true);
-                return new FileOutputStream(outputFile);
-            });
-        });
-
+        Thread exportThread = createExportThread(outputStreamOpened);
         exportThread.start();
 
         try {
@@ -144,6 +139,37 @@ public class ExportServiceTest {
                 existingContent, Files.readAllBytes(outputFile.toPath()));
         assertEquals("Export status should be CANCELED",
                 ExportStatus.CANCELED, statusHolder.getStatus());
+    }
+
+    private ExportService.OutputDestination createFileOutputDestination() {
+        return new ExportService.OutputDestination() {
+            @Override
+            public OutputStream open() throws IOException {
+                return new FileOutputStream(outputFile);
+            }
+
+            @Override
+            public void rollback() throws IOException {
+                Files.deleteIfExists(outputFile.toPath());
+            }
+        };
+    }
+
+    private Thread createExportThread(AtomicBoolean outputStreamOpened) {
+        return new Thread(() ->
+                exportService.doExport(new ExportService.OutputDestination() {
+                    @Override
+                    public OutputStream open() throws IOException {
+                        outputStreamOpened.set(true);
+                        return new FileOutputStream(outputFile);
+                    }
+
+                    @Override
+                    public void rollback() throws IOException {
+                        Files.deleteIfExists(outputFile.toPath());
+                    }
+                })
+        );
     }
 
     private Note createTestNote() {
