@@ -131,14 +131,16 @@ public final class ExportAndroidService extends AndroidService implements Runnab
         var uri = Uri.parse(outputUri);
         registerCancelSignalReceiver();
 
-        try (OutputStream outputStream = getContentResolver().openOutputStream(uri)) {
-            if (outputStream == null) {
-                throw new IOException("Could not open output stream for URI: " + outputUri);
-            }
+        try {
+            exportService.doExport(() -> {
+                OutputStream outputStream = getContentResolver().openOutputStream(uri);
 
-            exportService.doExport(outputStream);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+                if (outputStream == null) {
+                    throw new IOException("Could not open output stream for URI: " + outputUri);
+                }
+
+                return outputStream;
+            });
         } finally {
             unregisterCancelSignalReceiver();
             stopForeground(STOP_FOREGROUND_REMOVE);

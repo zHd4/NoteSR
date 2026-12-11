@@ -16,6 +16,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -37,6 +38,7 @@ import lombok.RequiredArgsConstructor;
 public final class ExportService {
 
     private static final String TAG = ExportService.class.getCanonicalName();
+    private static final int ENCRYPTED_BACKUP_COPY_BUFFER_SIZE = 8192;
 
     private final CryptoSecrets cryptoSecrets;
     private final String appVersion;
@@ -53,15 +55,18 @@ public final class ExportService {
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     private File tempArchive;
+    private File tempEncryptedBackup;
     private int exportedEntities;
 
-    public void doExport(OutputStream outputStream) {
+    public void doExport(OutputStreamFactory outputStreamFactory) {
         try {
             if (db.getNoteDao().getRowsCount() == 0) {
                 throw new DataNotFoundException("No notes in table");
             }
 
             tempArchive = new File(context.getCacheDir(), randomUUID().toString() + ".zip");
+            tempEncryptedBackup = new File(context.getCacheDir(),
+                    randomUUID().toString() + ".backup");
 
             statusHolder.setStatus(ExportStatus.INITIALIZING);
             var backupEncryptor = getBackupEncryptor();
@@ -78,10 +83,21 @@ public final class ExportService {
             statusHolder.setStatus(ExportStatus.ENCRYPTING_DATA);
             checkCancelled();
 
-            encryptFinalFile(backupEncryptor, outputStream);
+            try (var encryptedOutputStream = new FileOutputStream(tempEncryptedBackup)) {
+                encryptFinalFile(backupEncryptor, encryptedOutputStream);
+            }
+
+            checkCancelled();
+
+            statusHolder.setStatus(ExportStatus.PUBLISHING_OUTPUT);
+            checkCancelled();
+
+            try (OutputStream outputStream = outputStreamFactory.open()) {
+                copyEncryptedBackup(outputStream);
+            }
 
             if (!statusHolder.complete()) {
-                checkCancelled();
+                throw new IllegalStateException("Unable to complete export");
             }
         } catch (ExportCancelledException e) {
             statusHolder.markCanceled();
@@ -89,12 +105,14 @@ public final class ExportService {
             Log.e(TAG, "Export failed", e);
             statusHolder.markError();
         } finally {
-            try {
-                deleteFile(tempArchive);
-            } catch (IOException e) {
-                Log.e(TAG, "Failed to delete temp archive", e);
-            }
+            deleteTempFile(tempArchive);
+            deleteTempFile(tempEncryptedBackup);
         }
+    }
+
+    @FunctionalInterface
+    public interface OutputStreamFactory {
+        OutputStream open() throws IOException;
     }
 
     public void cancel() {
@@ -172,6 +190,19 @@ public final class ExportService {
         }
     }
 
+    private void copyEncryptedBackup(OutputStream outputStream) throws IOException {
+        try (var inputStream = new FileInputStream(tempEncryptedBackup)) {
+            byte[] buffer = new byte[ENCRYPTED_BACKUP_COPY_BUFFER_SIZE];
+            int bytesRead;
+
+            while ((bytesRead = inputStream.read(buffer)) != -1) {
+                outputStream.write(buffer, 0, bytesRead);
+            }
+
+            outputStream.flush();
+        }
+    }
+
     private BackupEncryptor getBackupEncryptor() {
         return new BackupEncryptor(AesCryptorFactory.createAesGcmCryptor(cryptoSecrets));
     }
@@ -190,10 +221,18 @@ public final class ExportService {
     }
 
     private void deleteFile(File file) throws IOException {
-        if (file.exists()) {
+        if (file != null && file.exists()) {
             if (!file.delete()) {
                 throw new IOException("Failed to delete file: " + file.getAbsolutePath());
             }
+        }
+    }
+
+    private void deleteTempFile(File file) {
+        try {
+            deleteFile(file);
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to delete temp file", e);
         }
     }
 

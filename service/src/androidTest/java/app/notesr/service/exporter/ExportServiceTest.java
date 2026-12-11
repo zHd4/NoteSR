@@ -5,6 +5,7 @@
 
 package app.notesr.service.exporter;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -30,6 +31,7 @@ import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.notesr.core.security.crypto.AesCryptor;
 import app.notesr.core.security.crypto.AesGcmCryptor;
@@ -98,9 +100,7 @@ public class ExportServiceTest {
         fileService.importFileInfo(fileInfo);
         fileService.saveFileData(fileInfo.getId(), getTestFileDataInputStream());
 
-        try (FileOutputStream outputStream = new FileOutputStream(outputFile)) {
-            exportService.doExport(outputStream);
-        }
+        exportService.doExport(() -> new FileOutputStream(outputFile));
 
         assertTrue("Output file should exist", outputFile.exists());
         assertEquals("Export status should be DONE",
@@ -109,17 +109,20 @@ public class ExportServiceTest {
     }
 
     @Test
-    public void testCancelledExport() {
+    public void testCancelledExportLeavesDestinationUnchanged() throws IOException {
         for (int i = 0; i < 100; i++) {
             noteService.save(createTestNote());
         }
 
+        byte[] existingContent = new byte[]{1, 2, 3, 4};
+        Files.write(outputFile.toPath(), existingContent);
+        AtomicBoolean outputStreamOpened = new AtomicBoolean();
+
         Thread exportThread = new Thread(() -> {
-            try (FileOutputStream outputStream = new FileOutputStream(outputFile)) {
-                exportService.doExport(outputStream);
-            } catch (IOException e) {
-                // Ignore
-            }
+            exportService.doExport(() -> {
+                outputStreamOpened.set(true);
+                return new FileOutputStream(outputFile);
+            });
         });
 
         exportThread.start();
@@ -134,14 +137,11 @@ public class ExportServiceTest {
             fail("Test interrupted");
         }
 
-        if (outputFile.exists()) {
-            try {
-                Files.delete(outputFile.toPath());
-            } catch (IOException e) {
-                // Ignore
-            }
-        }
-
+        assertFalse("Export thread should finish", exportThread.isAlive());
+        assertFalse("Destination should not be opened before export generation finishes",
+                outputStreamOpened.get());
+        assertArrayEquals("Existing destination content should be preserved",
+                existingContent, Files.readAllBytes(outputFile.toPath()));
         assertEquals("Export status should be CANCELED",
                 ExportStatus.CANCELED, statusHolder.getStatus());
     }

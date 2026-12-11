@@ -30,6 +30,10 @@ public final class ExportStatusHolder {
     }
 
     public synchronized void setStatus(ExportStatus status) {
+        if (this.status == ExportStatus.PUBLISHING_OUTPUT) {
+            return;
+        }
+
         if (isTerminal(this.status)) {
             return;
         }
@@ -79,6 +83,10 @@ public final class ExportStatusHolder {
     }
 
     public synchronized void requestCancel() {
+        if (status == ExportStatus.PUBLISHING_OUTPUT) {
+            return;
+        }
+
         cancelRequested = true;
 
         if (!isTerminal(status)) {
@@ -87,13 +95,13 @@ public final class ExportStatusHolder {
         }
     }
 
-    private void setTerminalStatus(ExportStatus status) {
+    private void setTerminalStatus(ExportStatus terminalStatus) {
         if (isTerminal(this.status)) {
             return;
         }
 
-        this.status = status;
-        onUpdate.accept(progress, status);
+        this.status = terminalStatus;
+        onUpdate.accept(progress, terminalStatus);
     }
 
     private boolean isTerminal(ExportStatus candidate) {
