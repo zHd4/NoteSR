@@ -12,6 +12,7 @@ public enum ExportStatus {
     INITIALIZING("initializing"),
     EXPORTING_DATA("exporting_data"),
     ENCRYPTING_DATA("encrypting_data"),
+    PUBLISHING_OUTPUT("publishing_output"),
     WIPING_TEMP_DATA("wiping_temp_data"),
     DONE("done"),
     CANCELLING("cancelling"),
