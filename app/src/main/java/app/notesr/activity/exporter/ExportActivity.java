@@ -208,6 +208,10 @@ public final class ExportActivity extends ActivityBase {
             case INITIALIZING -> statusView.setText(getString(R.string.initializing));
             case EXPORTING_DATA -> statusView.setText(getString(R.string.exporting_data));
             case ENCRYPTING_DATA -> statusView.setText(getString(R.string.encrypting_data));
+            case PUBLISHING_OUTPUT -> {
+                statusView.setText(getString(R.string.publishing_export));
+                startStopButton.setEnabled(false);
+            }
             case WIPING_TEMP_DATA -> statusView.setText(getString(R.string.wiping_temp_data));
             case CANCELLING -> statusView.setText(getString(R.string.cancelling));
             default -> throw new IllegalStateException("Unexpected value: " + status);
