@@ -49,9 +49,7 @@ public final class ExportStatusHolder {
         }
 
         if (cancelRequested) {
-            if (status == ExportStatus.WIPING_TEMP_DATA
-                    && (this.status == ExportStatus.CANCELLING
-                    || this.status == ExportStatus.WIPING_TEMP_DATA)) {
+            if (status == ExportStatus.WIPING_TEMP_DATA) {
                 this.status = ExportStatus.WIPING_TEMP_DATA;
                 onUpdate.accept(progress, ExportStatus.WIPING_TEMP_DATA);
             }
