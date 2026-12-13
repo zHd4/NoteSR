@@ -34,6 +34,9 @@ import app.notesr.service.file.FileService;
 import app.notesr.service.note.NoteService;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * Service responsible for exporting application data into an encrypted backup file.
+ */
 @RequiredArgsConstructor
 public final class ExportService {
 
@@ -58,6 +61,11 @@ public final class ExportService {
     private File tempEncryptedBackup;
     private int exportedEntities;
 
+    /**
+     * Exports all application data to the given destination as an encrypted backup.
+     *
+     * @param outputDestination the destination where the encrypted backup is written
+     */
     public void doExport(OutputDestination outputDestination) {
         try {
             if (db.getNoteDao().getRowsCount() == 0) {
@@ -108,20 +116,43 @@ public final class ExportService {
         }
     }
 
+    /**
+     * Represents the destination where the encrypted backup is published.
+     */
     public interface OutputDestination {
+        /**
+         * Opens an output stream to write the backup to.
+         *
+         * @return the output stream to write the backup to
+         * @throws IOException if the stream cannot be opened
+         */
         OutputStream open() throws IOException;
 
+        /**
+         * Removes any partially written output after a failed export.
+         *
+         * @throws IOException if the rollback fails
+         */
         void rollback() throws IOException;
     }
 
+    /**
+     * Requests cancellation of the ongoing export.
+     */
     public void cancel() {
         statusHolder.requestCancel();
     }
 
+    /**
+     * Adds the application version file to the backup archive.
+     */
     private void exportVersion(BackupZipper zipper) throws IOException {
         zipper.addVersionFile(appVersion);
     }
 
+    /**
+     * Adds all notes, encrypted, to the backup archive.
+     */
     private void exportNotes(BackupZipper zipper, BackupEncryptor encryptor)
             throws IOException, EncryptionFailedException {
 
@@ -136,6 +167,9 @@ public final class ExportService {
         }
     }
 
+    /**
+     * Adds all file metadata, encrypted, to the backup archive.
+     */
     private void exportFilesInfo(BackupZipper zipper, BackupEncryptor encryptor)
             throws IOException, EncryptionFailedException {
 
@@ -150,6 +184,9 @@ public final class ExportService {
         }
     }
 
+    /**
+     * Adds all file data, encrypted, to the backup archive.
+     */
     private void exportFilesData(BackupZipper zipper, BackupEncryptor encryptor)
             throws IOException, EncryptionFailedException, DecryptionFailedException {
 
@@ -167,6 +204,9 @@ public final class ExportService {
         }
     }
 
+    /**
+     * Encrypts the backup archive and writes the result to the given output stream.
+     */
     private void encryptFinalFile(BackupEncryptor encryptor, OutputStream outputStream)
             throws IOException, EncryptionFailedException {
 
@@ -189,6 +229,9 @@ public final class ExportService {
         }
     }
 
+    /**
+     * Copies the encrypted backup to the destination, rolling back on failure.
+     */
     private void atomicCopyEncryptedBackup(OutputDestination outputDestination) throws Throwable {
         try {
             try (OutputStream outputStream = outputDestination.open()) {
@@ -206,6 +249,9 @@ public final class ExportService {
         }
     }
 
+    /**
+     * Copies the encrypted backup file to the given output stream.
+     */
     private void copyEncryptedBackup(OutputStream outputStream) throws IOException {
         try (var inputStream = new FileInputStream(tempEncryptedBackup)) {
             byte[] buffer = new byte[ENCRYPTED_BACKUP_COPY_BUFFER_SIZE];
@@ -219,10 +265,16 @@ public final class ExportService {
         }
     }
 
+    /**
+     * Creates the encryptor used for the backup.
+     */
     private BackupEncryptor getBackupEncryptor() {
         return new BackupEncryptor(AesCryptorFactory.createAesGcmCryptor(cryptoSecrets));
     }
 
+    /**
+     * Checks whether cancellation was requested and aborts the export if so.
+     */
     private void checkCancelled() {
         if (statusHolder.isCancelRequested()) {
             try {
@@ -236,6 +288,9 @@ public final class ExportService {
         }
     }
 
+    /**
+     * Deletes the given file if it exists.
+     */
     private void deleteFile(File file) throws IOException {
         if (file != null && file.exists()) {
             if (!file.delete()) {
@@ -244,6 +299,9 @@ public final class ExportService {
         }
     }
 
+    /**
+     * Deletes a temporary file.
+     */
     private void deleteTempFile(File file) {
         try {
             deleteFile(file);
@@ -252,11 +310,19 @@ public final class ExportService {
         }
     }
 
+    /**
+     * Records one exported entity and updates the progress.
+     */
     private void increaseProgress() {
         exportedEntities++;
         statusHolder.setProgress(calculateProgress());
     }
 
+    /**
+     * Calculates the export progress as a percentage.
+     *
+     * @return the progress percentage
+     */
     private int calculateProgress() {
         var status = statusHolder.getStatus();
 
