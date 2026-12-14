@@ -36,6 +36,8 @@ import app.notesr.service.AndroidServiceEntry;
 import app.notesr.service.file.FileService;
 import app.notesr.service.note.NoteService;
 import app.notesr.service.security.AppSecurityService;
+import lombok.AccessLevel;
+import lombok.Setter;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -43,6 +45,7 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 
 public final class ExportAndroidService extends AndroidService implements Runnable {
+
     public static final String BROADCAST_ACTION = "export_data_broadcast";
     public static final String EXTRA_APP_VERSION = "app_version";
     public static final String EXTRA_STATUS = "status";
@@ -59,7 +62,11 @@ public final class ExportAndroidService extends AndroidService implements Runnab
     );
 
     private String appVersion;
+
+    @Setter(AccessLevel.PACKAGE)
     private String outputUri;
+
+    @Setter(AccessLevel.PACKAGE)
     private ExportService exportService;
 
     @Nullable
@@ -119,7 +126,11 @@ public final class ExportAndroidService extends AndroidService implements Runnab
                 new ExportAndroidServiceStarter.Payload(appVersion, outputUri));
     }
 
-    private void onStatusUpdateCallback(Integer progress, ExportStatus status) {
+    void onStatusUpdateCallback(Integer progress, ExportStatus status) {
+        sendStatusBroadcast(progress, status);
+    }
+
+    void sendStatusBroadcast(Integer progress, ExportStatus status) {
         var broadcast = new Intent(BROADCAST_ACTION)
                 .putExtra(EXTRA_STATUS, status)
                 .putExtra(EXTRA_PROGRESS, progress);
@@ -136,9 +147,16 @@ public final class ExportAndroidService extends AndroidService implements Runnab
             exportService.doExport(getExportOutputDestination(uri));
         } finally {
             unregisterCancelSignalReceiver();
-            stopForeground(STOP_FOREGROUND_REMOVE);
-            stopSelf();
+            stopService();
         }
+    }
+
+    /**
+     * Removes the foreground notification and stops this service.
+     */
+    void stopService() {
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
     }
 
     @Override
@@ -146,7 +164,7 @@ public final class ExportAndroidService extends AndroidService implements Runnab
         super.onTaskRemoved(rootIntent);
     }
 
-    private void registerCancelSignalReceiver() {
+    void registerCancelSignalReceiver() {
         cancelSignalReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
@@ -158,7 +176,7 @@ public final class ExportAndroidService extends AndroidService implements Runnab
                 cancelSignalReceiver, new IntentFilter(CANCEL_EXPORT_SIGNAL));
     }
 
-    private void unregisterCancelSignalReceiver() {
+    void unregisterCancelSignalReceiver() {
         if (cancelSignalReceiver != null) {
             LocalBroadcastManager.getInstance(this).unregisterReceiver(cancelSignalReceiver);
             cancelSignalReceiver = null;
@@ -191,7 +209,7 @@ public final class ExportAndroidService extends AndroidService implements Runnab
         );
     }
 
-    private ExportService.OutputDestination getExportOutputDestination(Uri parsedOutputUri) {
+    ExportService.OutputDestination getExportOutputDestination(Uri parsedOutputUri) {
         return new ExportService.OutputDestination() {
             @Override
             public OutputStream open() throws IOException {
