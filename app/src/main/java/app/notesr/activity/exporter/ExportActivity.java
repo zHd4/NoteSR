@@ -41,8 +41,12 @@ import app.notesr.service.note.NoteService;
 import app.notesr.util.ActivityUtils;
 import app.notesr.core.util.VersionFetcher;
 import dagger.hilt.android.AndroidEntryPoint;
+
 import javax.inject.Inject;
 
+/**
+ * Provides the screen for exporting application data.
+ */
 @AndroidEntryPoint
 public final class ExportActivity extends ActivityBase {
 
@@ -131,6 +135,11 @@ public final class ExportActivity extends ActivityBase {
         );
     }
 
+    /**
+     * Creates the click listener for starting or cancelling an export.
+     *
+     * @return the start-stop button click listener
+     */
     private View.OnClickListener startStopButtonOnClick() {
         return view -> newSingleThreadExecutor().execute(() -> {
             if (noteService.getCount() == 0) {
@@ -153,6 +162,9 @@ public final class ExportActivity extends ActivityBase {
         });
     }
 
+    /**
+     * Opens the system picker for selecting the export destination.
+     */
     private void pickSaveLocation() {
         var now = LocalDateTime.now();
         var nowStr = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
@@ -161,6 +173,11 @@ public final class ExportActivity extends ActivityBase {
         exportDestinationPicker.launch(filename);
     }
 
+    /**
+     * Starts the export after the destination file is selected.
+     *
+     * @param uri destination file URI, or {@code null} if no file was selected
+     */
     private void startExporting(Uri uri) {
         if (uri != null) {
             startExportService(uri);
@@ -180,6 +197,11 @@ public final class ExportActivity extends ActivityBase {
         }
     }
 
+    /**
+     * Starts the export service for the selected destination.
+     *
+     * @param uri destination file URI
+     */
     private void startExportService(Uri uri) {
         try {
             var appVersion = versionFetcher.fetchVersionName(this, false);
@@ -192,6 +214,12 @@ public final class ExportActivity extends ActivityBase {
         }
     }
 
+    /**
+     * Updates the export progress and status views.
+     *
+     * @param status   current export status
+     * @param progress export progress percentage
+     */
     private void onExportRunning(ExportStatus status, int progress) {
         ProgressBar progressBar = findViewById(R.id.export_progress_bar);
         progressBar.setProgress(progress);
@@ -208,6 +236,10 @@ public final class ExportActivity extends ActivityBase {
             case INITIALIZING -> statusView.setText(getString(R.string.initializing));
             case EXPORTING_DATA -> statusView.setText(getString(R.string.exporting_data));
             case ENCRYPTING_DATA -> statusView.setText(getString(R.string.encrypting_data));
+            case PUBLISHING_OUTPUT -> {
+                statusView.setText(getString(R.string.publishing_export));
+                startStopButton.setEnabled(false);
+            }
             case WIPING_TEMP_DATA -> statusView.setText(getString(R.string.wiping_temp_data));
             case CANCELLING -> statusView.setText(getString(R.string.cancelling));
             default -> throw new IllegalStateException("Unexpected value: " + status);
@@ -216,6 +248,11 @@ public final class ExportActivity extends ActivityBase {
         statusView.setVisibility(View.VISIBLE);
     }
 
+    /**
+     * Handles export completion and returns to the notes list.
+     *
+     * @param status final export status
+     */
     private void onExportComplete(ExportStatus status) {
         if (!isExportCompleted) {
             isExportCompleted = true;
@@ -235,16 +272,27 @@ public final class ExportActivity extends ActivityBase {
         }
     }
 
+    /**
+     * Changes the start-stop button to the cancel export action.
+     */
     private void setCancelButton() {
         startStopButton.setText(getString(R.string.cancel));
         startStopButton.setTextColor(getColor(android.R.color.holo_red_light));
     }
 
+    /**
+     * Checks whether the export service is currently running.
+     *
+     * @return {@code true} if the export service is running
+     */
     private boolean isExportRunning() {
         return serviceRegistry
                 .isServiceRunning(ExportAndroidService.class);
     }
 
+    /**
+     * Sends the cancellation signal to the export service.
+     */
     private void cancelExport() {
         LocalBroadcastManager.getInstance(this)
                 .sendBroadcast(new Intent(ExportAndroidService.CANCEL_EXPORT_SIGNAL));

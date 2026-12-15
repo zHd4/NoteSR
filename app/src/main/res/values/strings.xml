@@ -58,6 +58,7 @@
     <string name="exporting_data">Exporting data…</string>
     <string name="importing_data">Importing data…</string>
     <string name="encrypting_data">Encrypting data…</string>
+    <string name="publishing_export">Saving export…</string>
     <string name="decrypting_data">Decrypting data…</string>
     <string name="compressing">Compressing…</string>
     <string name="wiping_temp_data">Wiping temporary data…</string>
