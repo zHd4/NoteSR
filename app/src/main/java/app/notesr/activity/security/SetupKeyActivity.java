@@ -26,7 +26,9 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.ActionBar;
 
+import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
+import java.util.Arrays;
 
 import javax.inject.Inject;
 
@@ -135,7 +137,11 @@ public final class SetupKeyActivity extends ActivityBase {
     private void showKeyHex(byte[] keyBytes) {
         char[] newHexKey = getKeyHexFromKeyBytes(keyBytes);
 
-        keyView.setText(newHexKey, 0, newHexKey.length);
+        try {
+            keyView.setText(CharBuffer.wrap(newHexKey), TextView.BufferType.EDITABLE);
+        } finally {
+            Arrays.fill(newHexKey, '\0');
+        }
 
         if (getResources().getDisplayMetrics().heightPixels <= LOW_SCREEN_HEIGHT) {
             keyView.setTextSize(KEY_VIEW_TEXT_SIZE_FOR_LOW_SCREEN_HEIGHT);
@@ -206,17 +212,20 @@ public final class SetupKeyActivity extends ActivityBase {
         if (seq != null && seq.length() > 0) {
             try {
                 if (seq instanceof Editable e) {
-                    int len = e.length();
-
-                    for (int i = 0; i < len; i++) {
-                        e.replace(i, i + 1, "\u0000");
-                    }
-
+                    overwriteWithZeros(e);
                     e.clear();
                 }
             } finally {
                 keyView.setText("");
             }
+        }
+    }
+
+    static void overwriteWithZeros(Editable editable) {
+        int length = editable.length();
+
+        for (int i = 0; i < length; i++) {
+            editable.replace(i, i + 1, "\u0000");
         }
     }
 }
