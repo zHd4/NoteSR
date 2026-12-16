@@ -34,9 +34,15 @@ import dagger.hilt.android.AndroidEntryPoint;
 import lombok.AccessLevel;
 import lombok.Getter;
 
+/**
+ * Activity for importing a hexadecimal master key.
+ */
 @AndroidEntryPoint
 public final class ImportKeyActivity extends ActivityBase {
 
+    /**
+     * Cache key used to store the imported key.
+     */
     public static final String CACHE_KEY_HEX_KEY = "hexKey";
     private static final String TAG = ImportKeyActivity.class.getSimpleName();
 
@@ -51,6 +57,11 @@ public final class ImportKeyActivity extends ActivityBase {
     @Inject
     ActivityUtils activityUtils;
 
+    /**
+     * Initializes the key import screen and its controls.
+     *
+     * @param savedInstanceState previously saved activity state, or {@code null}
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -70,6 +81,9 @@ public final class ImportKeyActivity extends ActivityBase {
         importKeyButton.setOnClickListener(importKeyButtonOnClick());
     }
 
+    /**
+     * Clears sensitive fields and finishes the activity.
+     */
     @Override
     public void finish() {
         wipeUiFields();
@@ -78,6 +92,11 @@ public final class ImportKeyActivity extends ActivityBase {
         super.finish();
     }
 
+    /**
+     * Creates the click listener for the import button.
+     *
+     * @return the import button click listener
+     */
     private View.OnClickListener importKeyButtonOnClick() {
         return view -> {
             Editable hexKeyEditable = keyField.getText();
@@ -101,18 +120,30 @@ public final class ImportKeyActivity extends ActivityBase {
         };
     }
 
+    /**
+     * Validates and caches an imported key.
+     *
+     * @param hexKey hexadecimal key characters
+     * @throws IllegalArgumentException if the key is invalid
+     */
     private void importKey(char[] hexKey) {
         byte[] keyBytes = getKeyBytesFromKeyHex(hexKey);
         CryptoSecretsValidator.validateKey(keyBytes);
         SecretCache.put(CACHE_KEY_HEX_KEY, keyBytes);
     }
 
+    /**
+     * Clears the key stored in class fields.
+     */
     private void wipeSensitiveClassFields() {
         if (hexKey != null) {
             Arrays.fill(hexKey, '\0');
         }
     }
 
+    /**
+     * Clears the key entered in the user interface.
+     */
     private void wipeUiFields() {
         Editable hexKeyEditable = keyField.getText();
         hexKeyEditable.replace(0, hexKeyEditable.length(), "");
