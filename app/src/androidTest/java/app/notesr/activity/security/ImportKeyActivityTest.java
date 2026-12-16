@@ -12,6 +12,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.os.Build;
 import android.widget.Button;
 import android.widget.EditText;
 
@@ -72,6 +73,21 @@ public class ImportKeyActivityTest {
                 assertEquals("Empty input should leave the activity result canceled",
                         Activity.RESULT_CANCELED,
                         activity.getResultCode());
+            });
+        }
+    }
+
+    @Test
+    public void testKeyFieldIsAccessibilityDataSensitiveOnAndroid14() {
+        try (ActivityScenario<ImportKeyActivity> scenario = ActivityScenario.launch(
+                ImportKeyActivity.class)) {
+            scenario.onActivity(activity -> {
+                EditText keyField = activity.findViewById(R.id.importKeyField);
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    assertTrue("Key import field should be accessibility data sensitive",
+                            keyField.isAccessibilityDataSensitive());
+                }
             });
         }
     }
