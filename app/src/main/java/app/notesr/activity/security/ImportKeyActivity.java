@@ -110,13 +110,15 @@ public final class ImportKeyActivity extends ActivityBase {
 
             try {
                 importKey(hexKey);
-                resultCode = RESULT_OK;
-                finish();
             } catch (IllegalArgumentException e) {
                 Log.e(TAG, "Invalid key", e);
                 activityUtils.showToastMessage(getString(R.string.invalid_key),
                         Toast.LENGTH_SHORT);
+                return;
             }
+
+            resultCode = RESULT_OK;
+            finish();
         };
     }
 
