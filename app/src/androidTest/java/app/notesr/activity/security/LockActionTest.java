@@ -74,6 +74,9 @@ public class LockActionTest {
         assertEquals("Intent should use authentication mode",
                 AppPasswordActivity.Mode.AUTHENTICATION.getModeName(),
                 startedIntent.getStringExtra(AppPasswordActivity.EXTRA_MODE));
+        assertEquals("Intent should clear the task and start a new activity",
+                Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                startedIntent.getFlags());
 
         verify(appSecurityService).logout();
         verify(activity).finish();
