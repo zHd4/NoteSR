@@ -19,6 +19,7 @@ import static org.mockito.Mockito.verify;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.os.Build;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Toast;
@@ -280,6 +281,21 @@ public class KeyRecoveryActivityTest {
                 } catch (RuntimeException e) {
                     assertTrue("Cause should be AppSecurityException",
                             e.getCause() instanceof AppSecurityException);
+                }
+            });
+        }
+    }
+
+    @Test
+    public void testHexKeyFieldIsAccessibilityDataSensitiveOnAndroid14() {
+        try (ActivityScenario<KeyRecoveryActivity> scenario = ActivityScenario.launch(
+                KeyRecoveryActivity.class)) {
+            scenario.onActivity(activity -> {
+                EditText keyField = activity.findViewById(R.id.importRecoveryKeyField);
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    assertTrue("Hex key field should be accessibility data sensitive",
+                            keyField.isAccessibilityDataSensitive());
                 }
             });
         }
