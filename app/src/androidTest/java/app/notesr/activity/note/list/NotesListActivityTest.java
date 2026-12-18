@@ -9,6 +9,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
@@ -17,6 +18,8 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import static androidx.core.view.inputmethod.EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING;
+
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultCallback;
 
@@ -24,6 +27,7 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -225,6 +229,31 @@ public class NotesListActivityTest {
             });
 
             verify(noteService, timeout(5000).atLeastOnce()).search("test");
+        }
+    }
+
+    @Test
+    public void testSearchViewDisablesPersonalizedLearningAndIsAccessibilityDataSensitive() {
+        when(noteService.getAll()).thenReturn(List.of(createTestNote()));
+
+        try (ActivityScenario<NotesListActivity> scenario = launchActivity()) {
+            waitForNotesList(scenario, 1);
+
+            scenario.onActivity(activity -> {
+                Menu menu = new MenuBuilder(activity);
+                activity.onCreateOptionsMenu(menu);
+
+                SearchView searchView = (SearchView) menu.findItem(
+                        R.id.searchNotesButton).getActionView();
+                assertNotNull(searchView);
+                assertEquals(IME_FLAG_NO_PERSONALIZED_LEARNING,
+                        searchView.getImeOptions() & IME_FLAG_NO_PERSONALIZED_LEARNING);
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    assertTrue("Search view should be accessibility data sensitive",
+                            searchView.isAccessibilityDataSensitive());
+                }
+            });
         }
     }
 
