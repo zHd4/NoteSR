@@ -87,6 +87,10 @@ public final class FilesListAdapter extends ElementListAdapter<FileInfo> {
     }
 
     private void setFileIcon(FileInfo fileInfo, ImageView view) {
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        view.setBackgroundColor(Color.TRANSPARENT);
+        view.setImageResource(R.drawable.file);
+
         byte[] thumbnail = fileInfo.getThumbnail();
 
         if (thumbnail != null) {
