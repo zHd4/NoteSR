@@ -8,6 +8,7 @@ package app.notesr.activity.security.password;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,6 +22,10 @@ import static java.util.Objects.requireNonNull;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
+import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -36,6 +41,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.List;
 import java.util.Map;
 
 import app.notesr.R;
@@ -99,20 +105,95 @@ public class AppPasswordActivityTest {
         }
     }
 
+    private Button findKey(AppPasswordActivity activity, String keyText) {
+        LinearLayout keyboardContainer = activity.findViewById(R.id.keyboardContainer);
+
+        for (int rowIndex = 0; rowIndex < keyboardContainer.getChildCount(); rowIndex++) {
+            LinearLayout row = (LinearLayout) keyboardContainer.getChildAt(rowIndex);
+
+            for (int keyIndex = 0; keyIndex < row.getChildCount(); keyIndex++) {
+                Button key = (Button) row.getChildAt(keyIndex);
+
+                if (keyText.equals(key.getText().toString())) {
+                    return key;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private void assertGenericAccessibilityOutput(Button key) {
+        AccessibilityNodeInfo node = key.createAccessibilityNodeInfo();
+
+        assertEquals("Key should expose only its generic content description",
+                "Key", node.getContentDescription().toString());
+        assertNull("Password character must not be exposed as node text", node.getText());
+        assertTrue("Key should remain actionable to accessibility services",
+                node.isClickable());
+
+        AccessibilityEvent event = new AccessibilityEvent();
+
+        event.setEventType(AccessibilityEvent.TYPE_VIEW_FOCUSED);
+        key.dispatchPopulateAccessibilityEvent(event);
+
+        assertEquals("Accessibility event should expose only the generic label",
+                List.of("Key"), event.getText());
+    }
+
+    private void assertAllRenderedKeysExposeGenericAccessibilityOutput(
+            AppPasswordActivity activity) {
+
+        LinearLayout keyboardContainer = activity.findViewById(R.id.keyboardContainer);
+
+        for (int rowIndex = 0; rowIndex < keyboardContainer.getChildCount(); rowIndex++) {
+            LinearLayout row = (LinearLayout) keyboardContainer.getChildAt(rowIndex);
+
+            for (int keyIndex = 0; keyIndex < row.getChildCount(); keyIndex++) {
+                Button key = (Button) row.getChildAt(keyIndex);
+                assertGenericAccessibilityOutput(key);
+            }
+        }
+    }
+
+    private void assertAllRenderedKeysAccessibilitySensitive(
+            AppPasswordActivity activity) {
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return;
+        }
+
+        LinearLayout keyboardContainer = activity.findViewById(R.id.keyboardContainer);
+        for (int rowIndex = 0; rowIndex < keyboardContainer.getChildCount(); rowIndex++) {
+            LinearLayout row = (LinearLayout) keyboardContainer.getChildAt(rowIndex);
+
+            for (int keyIndex = 0; keyIndex < row.getChildCount(); keyIndex++) {
+                View key = row.getChildAt(keyIndex);
+                assertTrue("Every rendered password key" +
+                        " should be accessibility data sensitive",
+                        key.isAccessibilityDataSensitive());
+            }
+        }
+    }
+
     @Test
     public void testModeFromStringMatchesKnownModes() {
         assertEquals("Authentication mode should map to the authentication constant",
                 AppPasswordActivity.Mode.AUTHENTICATION,
-                AppPasswordActivity.Mode.fromString(AppPasswordActivity.Mode.AUTHENTICATION.getModeName()));
+                AppPasswordActivity.Mode.fromString(
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName()));
         assertEquals("Create password mode should map to the create password constant",
                 AppPasswordActivity.Mode.CREATE_PASSWORD,
-                AppPasswordActivity.Mode.fromString(AppPasswordActivity.Mode.CREATE_PASSWORD.getModeName()));
+                AppPasswordActivity.Mode.fromString(
+                        AppPasswordActivity.Mode.CREATE_PASSWORD.getModeName()));
         assertEquals("Change password mode should map to the change password constant",
                 AppPasswordActivity.Mode.CHANGE_PASSWORD,
-                AppPasswordActivity.Mode.fromString(AppPasswordActivity.Mode.CHANGE_PASSWORD.getModeName()));
+                AppPasswordActivity.Mode.fromString(
+                        AppPasswordActivity.Mode.CHANGE_PASSWORD.getModeName()));
         assertEquals("Key recovery mode should map to the key recovery constant",
                 AppPasswordActivity.Mode.KEY_RECOVERY,
-                AppPasswordActivity.Mode.fromString(AppPasswordActivity.Mode.KEY_RECOVERY.getModeName()));
+                AppPasswordActivity.Mode.fromString(
+                        AppPasswordActivity.Mode.KEY_RECOVERY.getModeName()));
     }
 
     @Test
@@ -155,7 +236,8 @@ public class AppPasswordActivityTest {
     @Test
     public void testKeyboardStartsWithAlphaNumericLayout() {
         Intent intent = new Intent(context, AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
 
         try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
@@ -208,10 +290,11 @@ public class AppPasswordActivityTest {
                     assertEquals("Row " + rowIndex + " should have the exact key count",
                             expectedRows[rowIndex].length, row.getChildCount());
 
-                    for (int keyIndex = 0; keyIndex < expectedRows[rowIndex].length;
-                         keyIndex++) {
+                    for (int keyIndex = 0; keyIndex < expectedRows[rowIndex].length; keyIndex++) {
                         Button key = (Button) row.getChildAt(keyIndex);
-                        assertEquals("Unexpected key at row " + rowIndex + ", index " + keyIndex,
+
+                        assertEquals("Unexpected key at row "
+                                        + rowIndex + ", index " + keyIndex,
                                 expectedRows[rowIndex][keyIndex],
                                 key.getText().toString());
                     }
@@ -221,9 +304,75 @@ public class AppPasswordActivityTest {
     }
 
     @Test
+    public void testAllAlphaNumericKeysExposeGenericAccessibilityOutput() {
+        Intent intent = new Intent(context, AppPasswordActivity.class)
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+
+        try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
+            scenario.onActivity(this::assertAllRenderedKeysExposeGenericAccessibilityOutput);
+        }
+    }
+
+    @Test
+    public void testRebuiltKeysExposeGenericAccessibilityOutput() {
+        Intent intent = new Intent(context, AppPasswordActivity.class)
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+
+        try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
+            scenario.onActivity(activity -> {
+                activity.findViewById(R.id.capsButton).performClick();
+
+                Button uppercaseKey = findKey(activity, "A");
+                assertNotNull("Caps Lock rebuild should contain an uppercase letter",
+                        uppercaseKey);
+                assertAllRenderedKeysExposeGenericAccessibilityOutput(activity);
+
+                activity.findViewById(R.id.changeKeyboardLayoutButton).performClick();
+
+                Button symbolKey = findKey(activity, "@");
+                assertNotNull("Symbol layout rebuild should contain an at sign",
+                        symbolKey);
+                assertAllRenderedKeysExposeGenericAccessibilityOutput(activity);
+
+                activity.findViewById(R.id.changeKeyboardLayoutButton).performClick();
+
+                Button alphaKey = findKey(activity, "A");
+                assertNotNull("Toggling back should rebuild the alphanumeric keyboard",
+                        alphaKey);
+                assertAllRenderedKeysExposeGenericAccessibilityOutput(activity);
+            });
+        }
+    }
+
+    @Test
+    public void testRenderedKeysAreAccessibilityDataSensitiveOnAndroid14() {
+        Intent intent = new Intent(context, AppPasswordActivity.class)
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+
+        try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
+            scenario.onActivity(activity -> {
+                assertAllRenderedKeysAccessibilitySensitive(activity);
+
+                activity.findViewById(R.id.capsButton).performClick();
+                assertAllRenderedKeysAccessibilitySensitive(activity);
+
+                activity.findViewById(R.id.changeKeyboardLayoutButton).performClick();
+                assertAllRenderedKeysAccessibilitySensitive(activity);
+
+                activity.findViewById(R.id.changeKeyboardLayoutButton).performClick();
+                assertAllRenderedKeysAccessibilitySensitive(activity);
+            });
+        }
+    }
+
+    @Test
     public void testCapsToggleAndBackspaceRemoveCharacters() {
         Intent intent = new Intent(context, AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
 
         try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
@@ -276,7 +425,8 @@ public class AppPasswordActivityTest {
     @Test
     public void testCapsLockUppercasesLetterKey() {
         Intent intent = new Intent(context, AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
 
         try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
@@ -307,7 +457,8 @@ public class AppPasswordActivityTest {
     @Test
     public void testChangeLayoutButtonTextSwitches() {
         Intent intent = new Intent(context, AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
 
         try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
@@ -331,7 +482,8 @@ public class AppPasswordActivityTest {
     @Test
     public void testSymbolKeyboardShowsExpectedCharacters() {
         Intent intent = new Intent(context, AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
 
         try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
@@ -476,7 +628,8 @@ public class AppPasswordActivityTest {
     @Test
     public void testPasswordEntryUsesActualCharactersAndKeepsCapsAcrossLayoutToggle() {
         Intent intent = new Intent(context, AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
 
         try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
@@ -651,9 +804,11 @@ public class AppPasswordActivityTest {
                             "1".repeat(CryptoSecrets.PASSWORD_MIN_LENGTH - 1));
                     activity.findViewById(R.id.okButton).performClick();
 
-                    assertEquals("Too-short input should clear " + mode + " password builder",
+                    assertEquals(
+                            "Too-short input should clear " + mode + " password builder",
                             0, activity.getPasswordBuilder().length());
-                    assertEquals("Too-short input should clear " + mode + " censored display",
+                    assertEquals(
+                            "Too-short input should clear " + mode + " censored display",
                             "",
                             ((TextView) activity.findViewById(R.id.censoredPasswordTextView))
                                     .getText().toString());
@@ -800,7 +955,8 @@ public class AppPasswordActivityTest {
     @Test
     public void testBackspaceNoOpWhenEmpty() {
         Intent intent = new Intent(context, AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
 
         try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
@@ -827,7 +983,8 @@ public class AppPasswordActivityTest {
     @Test
     public void testBackspaceRemovesLastCharacterAcrossCapsAndSymbolInput() {
         Intent intent = new Intent(context, AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
 
         try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {
@@ -849,6 +1006,7 @@ public class AppPasswordActivityTest {
                 digitKey.performClick();
 
                 changeLayoutButton.performClick();
+
                 Button symbolKey = (Button) ((LinearLayout) keyboardContainer.getChildAt(0))
                         .getChildAt(0);
                 symbolKey.performClick();
@@ -884,7 +1042,8 @@ public class AppPasswordActivityTest {
     @Test
     public void testAuthenticationModeBackNavigationFinishesAffinity() {
         Intent authIntent = new Intent(context, AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
 
         try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(authIntent)) {
             scenario.onActivity(activity -> {
@@ -902,10 +1061,13 @@ public class AppPasswordActivityTest {
 
     @Test
     public void testNonAuthenticationModesAllowStandardBackNavigation() {
-        for (AppPasswordActivity.Mode mode : new AppPasswordActivity.Mode[]{
+        AppPasswordActivity.Mode[] nonAuthModes = new AppPasswordActivity.Mode[] {
                 AppPasswordActivity.Mode.CREATE_PASSWORD,
                 AppPasswordActivity.Mode.CHANGE_PASSWORD,
-                AppPasswordActivity.Mode.KEY_RECOVERY}) {
+                AppPasswordActivity.Mode.KEY_RECOVERY
+        };
+
+        for (AppPasswordActivity.Mode mode : nonAuthModes) {
             Intent intent = new Intent(context, AppPasswordActivity.class)
                     .putExtra(AppPasswordActivity.EXTRA_MODE, mode.getModeName());
 
@@ -921,7 +1083,8 @@ public class AppPasswordActivityTest {
     @Test
     public void testAddKeyboardRowSetsAllCapsWhenAppropriate() {
         Intent intent = new Intent(context, AppPasswordActivity.class)
-                .putExtra(AppPasswordActivity.EXTRA_MODE, AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
+                .putExtra(AppPasswordActivity.EXTRA_MODE,
+                        AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
 
         try (ActivityScenario<AppPasswordActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(activity -> {

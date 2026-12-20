@@ -7,13 +7,18 @@ package app.notesr.activity.security.password;
 
 import static java.util.Objects.requireNonNull;
 
+import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBar;
+import androidx.appcompat.widget.AppCompatButton;
 import androidx.core.content.ContextCompat;
 
 import java.util.List;
@@ -30,6 +35,7 @@ import app.notesr.service.AndroidServiceRegistry;
 import app.notesr.service.migration.DataVersionManager;
 import app.notesr.service.security.AppSecurityService;
 import app.notesr.service.security.rotation.SecretsRotationService;
+import app.notesr.util.AccessibilityUtils;
 import app.notesr.util.ActivityUtils;
 import dagger.hilt.android.AndroidEntryPoint;
 import lombok.AccessLevel;
@@ -387,7 +393,9 @@ public final class AppPasswordActivity extends ActivityBase {
         ));
 
         for (String key : keys) {
-            Button button = new Button(this);
+            AppCompatButton button = getKeyboardButton();
+
+            AccessibilityUtils.setAccessibilityDataSensitive(button);
             button.setLayoutParams(new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -421,6 +429,37 @@ public final class AppPasswordActivity extends ActivityBase {
         }
 
         keyboardContainer.addView(row);
+    }
+
+    /**
+     * Creates a keyboard button that hides its label from accessibility services.
+     *
+     * <p>The returned button reports no text and uses a generic "Key" content
+     * description so that the entered password characters are not exposed to
+     * accessibility clients.</p>
+     *
+     * @return a new accessibility-safe keyboard button
+     */
+    private AppCompatButton getKeyboardButton() {
+        return new AppCompatButton(this) {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(
+                    @NonNull AccessibilityNodeInfo info) {
+
+                super.onInitializeAccessibilityNodeInfo(info);
+
+                info.setText(null);
+                info.setContentDescription("Key");
+            }
+
+            @SuppressLint("MissingSuperCall")
+            @Override
+            public void onPopulateAccessibilityEvent(
+                    @NonNull AccessibilityEvent event) {
+
+                event.getText().add("Key");
+            }
+        };
     }
 
     /**

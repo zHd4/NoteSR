@@ -188,6 +188,14 @@ public class ActivityBaseTest {
     }
 
     @Test
+    public void testHideOverlayWindowsIsCalledInOnCreate() {
+        TestActivity activity = createActivity();
+
+        assertTrue("hideOverlayWindows should be called from onCreate",
+                activity.isHideOverlayWindowsCalled());
+    }
+
+    @Test
     public void testFinishWithErrorShowsToastAndFinishesActivity() {
         TestActivity activity = spy(createActivity());
         Resources resources = mock(Resources.class);

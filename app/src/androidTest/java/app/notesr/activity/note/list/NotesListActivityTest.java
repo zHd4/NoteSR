@@ -9,6 +9,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
@@ -17,6 +18,8 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import static androidx.core.view.inputmethod.EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING;
+
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultCallback;
 
@@ -24,6 +27,7 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -77,6 +81,9 @@ public class NotesListActivityTest {
     private static final String NOTE_NAME = "Test note";
     private static final String NOTE_TEXT = "This is a test note";
     private static final long NOTE_DECIMAL_ID = 42L;
+    private static final LocalDateTime NOTE_UPDATED_AT =
+            LocalDateTime.of(2026, 12, 18, 11, 9);
+    private static final String NOTE_UPDATED_AT_TEXT = "2026/12/18 11:09";
     private static final long UI_TIMEOUT_MILLIS = 5000;
 
     @Rule
@@ -137,9 +144,57 @@ public class NotesListActivityTest {
 
                 TextView name = row.findViewById(R.id.noteNameTextView);
                 TextView text = row.findViewById(R.id.noteTextView);
+                TextView updatedAt = row.findViewById(R.id.noteUpdatedAtTextView);
 
-                assertEquals(NOTE_NAME, name.getText().toString());
-                assertEquals(NOTE_TEXT, text.getText().toString());
+                assertNotNull("Note name view should be rendered", name);
+                assertNotNull("Note text view should be rendered", text);
+                assertNotNull("Note updated-at view should be rendered", updatedAt);
+                assertEquals("Note name should be bound from the adapter",
+                        NOTE_NAME, name.getText().toString());
+                assertEquals("Note text should be bound from the adapter",
+                        NOTE_TEXT, text.getText().toString());
+                assertEquals("Note updated timestamp should use yyyy/MM/dd HH:mm format",
+                        NOTE_UPDATED_AT_TEXT, updatedAt.getText().toString());
+
+                NotesListAdapter adapter = (NotesListAdapter) notesListView.getAdapter();
+
+                assertNotNull("Notes list should use NotesListAdapter", adapter);
+                assertEquals("Adapter item ID should be the note decimal ID",
+                        NOTE_DECIMAL_ID, adapter.getItemId(0));
+
+                View recycledRow = adapter.getView(0, row, notesListView);
+
+                assertSame("Adapter should reuse the convertView", recycledRow, row);
+
+                TextView recycledName = recycledRow.findViewById(R.id.noteNameTextView);
+                TextView recycledText = recycledRow.findViewById(R.id.noteTextView);
+                TextView recycledUpdatedAt = recycledRow.findViewById(R.id.noteUpdatedAtTextView);
+
+                assertNotNull("Reused row should contain the note name view",
+                        recycledName);
+                assertNotNull("Reused row should contain the note text view",
+                        recycledText);
+                assertNotNull("Reused row should contain the note updated-at view",
+                        recycledUpdatedAt);
+                assertEquals("Reused row should keep the bound note name",
+                        NOTE_NAME,
+                        recycledName.getText().toString());
+                assertEquals("Reused row should keep the bound note text",
+                        NOTE_TEXT,
+                        recycledText.getText().toString());
+                assertEquals("Reused row should keep the formatted timestamp",
+                        NOTE_UPDATED_AT_TEXT,
+                        recycledUpdatedAt.getText().toString());
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    assertTrue("Note name should be accessibility data sensitive",
+                            name.isAccessibilityDataSensitive());
+                    assertTrue("Note text should be accessibility data sensitive",
+                            text.isAccessibilityDataSensitive());
+                    assertTrue("Note updated timestamp should be"
+                                    + " accessibility data sensitive",
+                            updatedAt.isAccessibilityDataSensitive());
+                }
             });
         }
     }
@@ -225,6 +280,31 @@ public class NotesListActivityTest {
             });
 
             verify(noteService, timeout(5000).atLeastOnce()).search("test");
+        }
+    }
+
+    @Test
+    public void testSearchViewDisablesPersonalizedLearningAndIsAccessibilityDataSensitive() {
+        when(noteService.getAll()).thenReturn(List.of(createTestNote()));
+
+        try (ActivityScenario<NotesListActivity> scenario = launchActivity()) {
+            waitForNotesList(scenario, 1);
+
+            scenario.onActivity(activity -> {
+                Menu menu = new MenuBuilder(activity);
+                activity.onCreateOptionsMenu(menu);
+
+                SearchView searchView = (SearchView) menu.findItem(
+                        R.id.searchNotesButton).getActionView();
+                assertNotNull(searchView);
+                assertEquals(IME_FLAG_NO_PERSONALIZED_LEARNING,
+                        searchView.getImeOptions() & IME_FLAG_NO_PERSONALIZED_LEARNING);
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    assertTrue("Search view should be accessibility data sensitive",
+                            searchView.isAccessibilityDataSensitive());
+                }
+            });
         }
     }
 
@@ -425,7 +505,7 @@ public class NotesListActivityTest {
         note.setId(NOTE_ID);
         note.setName(NOTE_NAME);
         note.setText(NOTE_TEXT);
-        note.setUpdatedAt(LocalDateTime.now());
+        note.setUpdatedAt(NOTE_UPDATED_AT);
         note.setDecimalId(NOTE_DECIMAL_ID);
 
         return note;
