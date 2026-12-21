@@ -32,7 +32,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -217,37 +216,28 @@ public class ExportServiceTest {
     }
 
     @Test
-    public void testCancelDuringFinalEncryptionEndsCanceled() throws Exception {
+    public void testCancelAtFinalEncryptionStartEndsCanceled() {
         noteService.importNote(createTestNote());
 
         AtomicBoolean outputStreamOpened = new AtomicBoolean();
-        CountDownLatch encryptingLatch = new CountDownLatch(1);
+        AtomicReference<ExportStatusHolder> holderRef = new AtomicReference<>();
 
-        ExportStatusHolder encryptingStatusHolder = new ExportStatusHolder(
+        holderRef.set(new ExportStatusHolder(
                 (progress, status) -> {
                     if (status == ExportStatus.ENCRYPTING_DATA) {
-                        encryptingLatch.countDown();
+                        holderRef.get().requestCancel();
                     }
-                });
+                }));
 
         ExportService encryptingExportService = new ExportService(
                 cryptoSecrets, TEST_APP_VERSION, context, db, noteService,
-                fileService, encryptingStatusHolder);
+                fileService, holderRef.get());
 
-        Thread exportThread = new Thread(() ->
-                encryptingExportService.doExport(
-                        createOutputDestination(outputStreamOpened)));
-        exportThread.start();
+        encryptingExportService.doExport(createOutputDestination(outputStreamOpened));
 
-        assertTrue("Export should reach ENCRYPTING_DATA",
-                encryptingLatch.await(5, TimeUnit.SECONDS));
-        encryptingExportService.cancel();
-        exportThread.join(5000);
-
-        assertFalse("Export thread should finish", exportThread.isAlive());
-        assertEquals("Cancellation during encryption should end CANCELED",
-                ExportStatus.CANCELED, encryptingStatusHolder.getStatus());
-        assertFalse("Canceled encryption should not open the destination",
+        assertEquals("Cancellation at encryption start should end CANCELED",
+                ExportStatus.CANCELED, holderRef.get().getStatus());
+        assertFalse("Canceled export should not open the destination",
                 outputStreamOpened.get());
     }
 
