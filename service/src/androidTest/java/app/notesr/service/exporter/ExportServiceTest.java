@@ -10,7 +10,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.fail;
 import static java.util.UUID.randomUUID;
 
 import static app.notesr.core.util.KeyUtils.getSecretKeyFromSecrets;
@@ -32,7 +31,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -60,7 +58,6 @@ public class ExportServiceTest {
     private File outputFile;
     private ExportStatusHolder statusHolder;
     private ExportService exportService;
-    private CountDownLatch exportingDataLatch;
     private CryptoSecrets cryptoSecrets;
     private AesCryptor cryptor;
     private Context context;
@@ -82,11 +79,7 @@ public class ExportServiceTest {
         noteService = new NoteService(db);
         fileService = new FileService(context, db, cryptor, filesUtils);
         outputFile = new File(context.getCacheDir(), randomUUID() + "_test.backup");
-        exportingDataLatch = new CountDownLatch(1);
         statusHolder = new ExportStatusHolder((progress, status) -> {
-            if (status == ExportStatus.EXPORTING_DATA) {
-                exportingDataLatch.countDown();
-            }
         });
 
         exportService = new ExportService(cryptoSecrets, TEST_APP_VERSION,
@@ -346,27 +339,25 @@ public class ExportServiceTest {
         Files.write(outputFile.toPath(), existingContent);
 
         AtomicBoolean outputStreamOpened = new AtomicBoolean();
+        AtomicReference<ExportStatusHolder> holderRef = new AtomicReference<>();
 
-        Thread exportThread = createExportThread(outputStreamOpened);
-        exportThread.start();
+        holderRef.set(new ExportStatusHolder((progress, status) -> {
+            if (status == ExportStatus.EXPORTING_DATA && progress > 0) {
+                holderRef.get().requestCancel();
+            }
+        }));
 
-        try {
-            assertTrue("Export should reach EXPORTING_DATA",
-                    exportingDataLatch.await(5, TimeUnit.SECONDS));
+        ExportService cancelingExportService = new ExportService(
+                cryptoSecrets, TEST_APP_VERSION, context, db, noteService,
+                fileService, holderRef.get());
+        cancelingExportService.doExport(createOutputDestination(outputStreamOpened));
 
-            exportService.cancel();
-            exportThread.join(5000);
-        } catch (InterruptedException e) {
-            fail("Test interrupted");
-        }
-
-        assertFalse("Export thread should finish", exportThread.isAlive());
         assertFalse("Destination should not be opened before export generation finishes",
                 outputStreamOpened.get());
         assertArrayEquals("Existing destination content should be preserved",
                 existingContent, Files.readAllBytes(outputFile.toPath()));
         assertEquals("Export status should be CANCELED",
-                ExportStatus.CANCELED, statusHolder.getStatus());
+                ExportStatus.CANCELED, holderRef.get().getStatus());
     }
 
     @Test
