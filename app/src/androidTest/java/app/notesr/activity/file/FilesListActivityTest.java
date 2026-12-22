@@ -13,6 +13,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
@@ -238,6 +239,8 @@ public class FilesListActivityTest {
                         activity.getString(R.string.files_list_missing_file_data),
                         Toast.LENGTH_SHORT);
             });
+
+            waitForActivityDestroyed(scenario);
         }
     }
 
@@ -246,13 +249,11 @@ public class FilesListActivityTest {
         Intent intent = new Intent(context, FilesListActivity.class);
 
         try (ActivityScenario<FilesListActivity> scenario = ActivityScenario.launch(intent)) {
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            assertEquals("Activity should finish immediately when note id is missing",
-                    Lifecycle.State.DESTROYED, scenario.getState());
-
             verify(activityUtils).showToastMessage(
                     context.getString(R.string.files_list_missing_note_id),
                     Toast.LENGTH_SHORT);
+
+            waitForActivityDestroyed(scenario);
         }
     }
 
@@ -305,11 +306,10 @@ public class FilesListActivityTest {
             verify(activityUtils, timeout(UI_TIMEOUT_MILLIS)).showToastMessage(
                     context.getString(R.string.files_list_save_failed),
                     Toast.LENGTH_SHORT);
-            verify(fileService, times(1)).getFilesInfo(NOTE_ID);
+            verify(fileService, after(UI_TIMEOUT_MILLIS).times(1))
+                    .getFilesInfo(NOTE_ID);
 
-            scenario.onActivity(activity ->
-                    assertTrue("Activity should finish when saving files fails",
-                            activity.isFinishing()));
+            waitForActivityDestroyed(scenario);
         }
     }
 
@@ -411,6 +411,20 @@ public class FilesListActivityTest {
         lastFilesListAdapter = awaitFilesListAdapter(scenario, filesCount);
 
         assertFilesListState(scenario, filesCount);
+    }
+
+    private void waitForActivityDestroyed(ActivityScenario<FilesListActivity> scenario) {
+        long deadline = SystemClock.elapsedRealtime() + UI_TIMEOUT_MILLIS;
+        Lifecycle.State state = scenario.getState();
+
+        while (state != Lifecycle.State.DESTROYED
+                && SystemClock.elapsedRealtime() < deadline) {
+            SystemClock.sleep(FILES_LIST_POLL_INTERVAL_MILLIS);
+            state = scenario.getState();
+        }
+
+        assertEquals("Activity should reach the destroyed state after finishing",
+                Lifecycle.State.DESTROYED, state);
     }
 
     private ListAdapter awaitFilesListAdapter(
