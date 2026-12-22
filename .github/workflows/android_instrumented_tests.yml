@@ -1,13 +1,34 @@
+
 name: Android Instrumented Tests
 
 on:
   push:
   pull_request:
 
+  schedule:
+    - cron: "0 3 * * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-instrumented-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   instrumented-tests:
+    name: Instrumented Tests (API ${{ matrix.api-level }})
     runs-on: ubuntu-latest
-    timeout-minutes: 168
+    timeout-minutes: 60
+
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+
+      matrix:
+        api-level: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && fromJSON('[29,30,31,32,33,34,35,36,"37.0"]') || fromJSON('[29,35,36,"37.0"]') }}
 
     env:
       GRADLE_OPTS: -Xmx4g
@@ -31,27 +52,54 @@ jobs:
         run: |
           cat > wait-for-android.sh <<'EOF'
           #!/usr/bin/env bash
-          set -e
+          set -euo pipefail
 
           adb wait-for-device
 
           echo "Waiting for boot completion..."
 
-          until adb shell getprop sys.boot_completed | grep -m 1 '1'; do
+          deadline=$((SECONDS + 300))
+
+          until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; do
+            if (( SECONDS >= deadline )); then
+              echo "::error::Android boot timeout"
+              exit 1
+            fi
             sleep 5
           done
 
           echo "Boot completed"
 
-          until adb shell getprop ro.build.version.sdk | grep -E '^[0-9]+$'; do
-            echo "Waiting for SDK..."
+          echo "Waiting for SDK..."
+
+          deadline=$((SECONDS + 120))
+
+          while true; do
+            sdk="$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')"
+
+            if [[ "$sdk" =~ ^[0-9]+$ ]]; then
+              break
+            fi
+
+            if (( SECONDS >= deadline )); then
+              echo "::error::Android SDK property unavailable"
+              exit 1
+            fi
+
             sleep 5
           done
 
-          echo "SDK ready"
+          echo "Android SDK: $sdk"
+
+          echo "Waiting for PackageManager..."
+
+          deadline=$((SECONDS + 180))
 
           until adb shell pm path android >/dev/null 2>&1; do
-            echo "Waiting for PackageManager..."
+            if (( SECONDS >= deadline )); then
+              echo "::error::PackageManager timeout"
+              exit 1
+            fi
             sleep 5
           done
 
@@ -63,6 +111,7 @@ jobs:
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
@@ -72,12 +121,13 @@ jobs:
       - name: Run connected tests
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: default
           profile: pixel_4
 
           disable-linux-hw-accel: false
+          disable-animations: true
           emulator-boot-timeout: 1800
 
           emulator-options: >-
@@ -94,3 +144,14 @@ jobs:
             ./wait-for-android.sh
             adb shell getprop ro.build.version.sdk
             ./gradlew connectedDebugAndroidTest --stacktrace --no-daemon
+
+      - name: Upload instrumented test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-test-results-api-${{ matrix.api-level }}
+          path: |
+            **/build/outputs/androidTest-results/connected/**
+            **/build/reports/androidTests/connected/**
+          if-no-files-found: ignore
+          retention-days: 7
