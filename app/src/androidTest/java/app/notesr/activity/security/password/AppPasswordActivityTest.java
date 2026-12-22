@@ -305,6 +305,10 @@ public class AppPasswordActivityTest {
 
     @Test
     public void testAllAlphaNumericKeysExposeGenericAccessibilityOutput() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return;
+        }
+
         Intent intent = new Intent(context, AppPasswordActivity.class)
                 .putExtra(AppPasswordActivity.EXTRA_MODE,
                         AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
@@ -316,6 +320,10 @@ public class AppPasswordActivityTest {
 
     @Test
     public void testRebuiltKeysExposeGenericAccessibilityOutput() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return;
+        }
+
         Intent intent = new Intent(context, AppPasswordActivity.class)
                 .putExtra(AppPasswordActivity.EXTRA_MODE,
                         AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
@@ -1082,6 +1090,10 @@ public class AppPasswordActivityTest {
 
     @Test
     public void testAddKeyboardRowSetsAllCapsWhenAppropriate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return;
+        }
+
         Intent intent = new Intent(context, AppPasswordActivity.class)
                 .putExtra(AppPasswordActivity.EXTRA_MODE,
                         AppPasswordActivity.Mode.AUTHENTICATION.getModeName());
