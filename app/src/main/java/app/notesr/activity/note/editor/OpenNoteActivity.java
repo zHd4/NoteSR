@@ -392,7 +392,9 @@ public final class OpenNoteActivity extends ActivityBase {
 
     private void switchToEditMode() {
         openMode = OpenNoteMode.EDIT;
-        nameField.setEnabled(true);
+
+        applyNameFieldState();
+
         textField.setVisibility(View.VISIBLE);
         markdownViewerContainer.setVisibility(View.GONE);
         actionBar.setTitle(getActionBarTitle());
@@ -400,13 +402,24 @@ public final class OpenNoteActivity extends ActivityBase {
 
     private void switchToViewMarkdownMode() {
         openMode = OpenNoteMode.MARKDOWN_VIEW;
-        nameField.setEnabled(false);
+
+        applyNameFieldState();
+
         textField.setVisibility(View.GONE);
 
         markwon.setMarkdown(markdownViewer, textField.getText().toString());
         markdownViewer.setMovementMethod(LinkMovementMethod.getInstance());
         markdownViewerContainer.setVisibility(View.VISIBLE);
         actionBar.setTitle(getActionBarTitle());
+    }
+
+    private void applyNameFieldState() {
+        boolean isEdit = openMode == OpenNoteMode.EDIT;
+
+        nameField.setEnabled(isEdit);
+        nameField.setVisibility(isEdit || nameField.getText().length() > 0
+                ? View.VISIBLE
+                : View.GONE);
     }
 
     @Override
