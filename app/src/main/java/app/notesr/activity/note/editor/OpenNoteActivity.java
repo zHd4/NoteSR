@@ -373,7 +373,21 @@ public final class OpenNoteActivity extends ActivityBase {
             return false;
         });
 
-        nameField.post(popup::show);
+        anchor.post(() -> {
+            if (anchor.isLaidOut()) {
+                popup.show();
+                return;
+            }
+
+            anchor.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override
+                public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                        int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                    v.removeOnLayoutChangeListener(this);
+                    popup.show();
+                }
+            });
+        });
     }
 
     private void switchToEditMode() {
