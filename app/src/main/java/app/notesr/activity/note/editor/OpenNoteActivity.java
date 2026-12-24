@@ -355,23 +355,7 @@ public final class OpenNoteActivity extends ActivityBase {
             popupMenu.findItem(R.id.viewMarkdownMenuItem).setChecked(true);
         }
 
-        popup.setOnMenuItemClickListener(item -> {
-            int id = item.getItemId();
-
-            if (id == R.id.editMenuItem) {
-                item.setChecked(true);
-                openMode = OpenNoteMode.EDIT;
-                switchToEditMode();
-                return true;
-            } else if (id == R.id.viewMarkdownMenuItem) {
-                item.setChecked(true);
-                openMode = OpenNoteMode.MARKDOWN_VIEW;
-                switchToViewMarkdownMode();
-                return true;
-            }
-
-            return false;
-        });
+        popup.setOnMenuItemClickListener(this::onOpenModeMenuItemSelected);
 
         anchor.post(() -> {
             if (anchor.isLaidOut()) {
@@ -388,6 +372,24 @@ public final class OpenNoteActivity extends ActivityBase {
                 }
             });
         });
+    }
+
+    boolean onOpenModeMenuItemSelected(MenuItem item) {
+        int id = item.getItemId();
+
+        if (id == R.id.editMenuItem) {
+            item.setChecked(true);
+            openMode = OpenNoteMode.EDIT;
+            switchToEditMode();
+            return true;
+        } else if (id == R.id.viewMarkdownMenuItem) {
+            item.setChecked(true);
+            openMode = OpenNoteMode.MARKDOWN_VIEW;
+            switchToViewMarkdownMode();
+            return true;
+        }
+
+        return false;
     }
 
     private void switchToEditMode() {
