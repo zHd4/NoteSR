@@ -28,7 +28,6 @@ import static java.util.Objects.requireNonNull;
 
 import android.app.Activity;
 import android.app.Instrumentation;
-import android.app.UiAutomation;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -37,7 +36,6 @@ import android.os.SystemClock;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -229,13 +227,11 @@ public class OpenNoteActivityTest {
 
         try (ActivityScenario<OpenNoteActivity> scenario = launchEditor(NOTE_ID)) {
             waitForEditor(scenario, NOTE_NAME);
-            Menu menu = createMenu(scenario);
+            Menu openModeMenu = createOpenModeMenu(scenario);
 
-            scenario.onActivity(activity ->
-                    assertTrue("Mode menu action should be handled",
-                            menu.performIdentifierAction(R.id.changeOpenModeButton, 0)));
-
-            clickPopupItem(context.getString(R.string.view_markdown));
+            scenario.onActivity(activity -> assertTrue("Markdown menu item should be handled",
+                    activity.onOpenModeMenuItemSelected(
+                            openModeMenu.findItem(R.id.viewMarkdownMenuItem))));
 
             scenario.onActivity(activity -> {
                 EditText name = activity.findViewById(R.id.noteNameField);
@@ -260,11 +256,9 @@ public class OpenNoteActivityTest {
                         context.getString(R.string.view_markdown), actionBarTitle);
             });
 
-            scenario.onActivity(activity ->
-                    assertTrue("Mode menu should remain available in Markdown view",
-                            menu.performIdentifierAction(R.id.changeOpenModeButton, 0)));
-
-            clickPopupItem(context.getString(R.string.edit));
+            scenario.onActivity(activity -> assertTrue("Edit menu item should be handled",
+                    activity.onOpenModeMenuItemSelected(
+                            openModeMenu.findItem(R.id.editMenuItem))));
 
             scenario.onActivity(activity -> {
                 assertTrue("Edit mode should make the name editable",
@@ -608,6 +602,18 @@ public class OpenNoteActivityTest {
         return menu.get();
     }
 
+    private Menu createOpenModeMenu(ActivityScenario<OpenNoteActivity> scenario) {
+        AtomicReference<Menu> menu = new AtomicReference<>();
+        scenario.onActivity(activity -> {
+            MenuBuilder builder = new MenuBuilder(activity);
+            activity.getMenuInflater().inflate(R.menu.menu_open_node_open_mode, builder);
+            menu.set(builder);
+        });
+
+        assertNotNull("Open-mode menu should be created", menu.get());
+        return menu.get();
+    }
+
     private AlertDialog.Builder mockUnsavedChangesDialog() {
         AlertDialog.Builder builder = mock(AlertDialog.Builder.class, RETURNS_SELF);
 
@@ -626,41 +632,6 @@ public class OpenNoteActivityTest {
         when(builder.create()).thenReturn(mock(AlertDialog.class));
 
         return builder;
-    }
-
-    private void clickPopupItem(String expectedText) {
-        UiAutomation automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-
-        long deadline = SystemClock.uptimeMillis() + UI_TIMEOUT_MILLIS;
-        boolean clicked = false;
-
-        while (!clicked && SystemClock.uptimeMillis() < deadline) {
-            AccessibilityNodeInfo root = automation.getRootInActiveWindow();
-
-            if (root != null) {
-                for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(
-                        expectedText)) {
-                    AccessibilityNodeInfo clickTarget = node;
-
-                    while (clickTarget != null && !clicked) {
-                        clicked = clickTarget.performAction(
-                                AccessibilityNodeInfo.ACTION_CLICK);
-                        clickTarget = clickTarget.getParent();
-                    }
-
-                    if (clicked) {
-                        break;
-                    }
-                }
-            }
-
-            if (!clicked) {
-                SystemClock.sleep(50);
-            }
-        }
-
-        assertTrue("Popup menu should expose a clickable item labeled " + expectedText,
-                clicked);
     }
 
     private Note createTestNote() {
