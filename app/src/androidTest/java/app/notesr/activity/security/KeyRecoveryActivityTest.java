@@ -64,8 +64,11 @@ public class KeyRecoveryActivityTest {
 
     @Before
     public void setUp() {
+        hiltRule.inject();
+
         instrumentation = InstrumentationRegistry.getInstrumentation();
         instrumentation.getUiAutomation().adoptShellPermissionIdentity();
+
         SecretCache.clear();
     }
 
