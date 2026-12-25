@@ -99,10 +99,23 @@ public class NoteService {
      */
     public List<Note> search(String query) {
         return db.getNoteDao()
-                .search(query.trim())
+                .search(escapeLikeWildcards(query.trim()))
                 .stream()
                 .map(this::setDecimalId)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Escapes backslashes and SQL {@code LIKE} wildcard characters so they are treated
+     * literally in a search query.
+     *
+     * @param query the query text to escape
+     * @return the query with backslashes, percent signs, and underscores escaped
+     */
+    private static String escapeLikeWildcards(String query) {
+        return query.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     /**
