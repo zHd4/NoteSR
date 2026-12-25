@@ -52,6 +52,8 @@ public class StartActivityTest {
 
     @Before
     public void setUp() {
+        hiltRule.inject();
+
         instrumentation = InstrumentationRegistry.getInstrumentation();
         instrumentation.getUiAutomation().adoptShellPermissionIdentity();
     }
