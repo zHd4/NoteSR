@@ -44,6 +44,8 @@ public class SecretsUpdateActivityTest {
 
     @Before
     public void setUp() {
+        hiltRule.inject();
+
         instrumentation = InstrumentationRegistry.getInstrumentation();
         context = instrumentation.getTargetContext();
 
