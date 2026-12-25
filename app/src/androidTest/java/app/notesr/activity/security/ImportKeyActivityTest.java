@@ -41,6 +41,8 @@ public class ImportKeyActivityTest {
 
     @Before
     public void setUp() {
+        hiltRule.inject();
+
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         instrumentation.getUiAutomation().adoptShellPermissionIdentity();
 
