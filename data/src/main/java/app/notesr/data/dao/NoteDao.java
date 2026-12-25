@@ -46,8 +46,8 @@ public interface NoteDao {
 
     @Query("""
                 SELECT * FROM notes
-                WHERE name LIKE '%' || :query || '%' COLLATE NOCASE
-                   OR text LIKE '%' || :query || '%' COLLATE NOCASE
+                WHERE name LIKE '%' || :query || '%' ESCAPE '\\' COLLATE NOCASE
+                   OR text LIKE '%' || :query || '%' ESCAPE '\\' COLLATE NOCASE
             """)
     List<Note> search(String query);
 
