@@ -355,30 +355,48 @@ public final class OpenNoteActivity extends ActivityBase {
             popupMenu.findItem(R.id.viewMarkdownMenuItem).setChecked(true);
         }
 
-        popup.setOnMenuItemClickListener(item -> {
-            int id = item.getItemId();
+        popup.setOnMenuItemClickListener(this::onOpenModeMenuItemSelected);
 
-            if (id == R.id.editMenuItem) {
-                item.setChecked(true);
-                openMode = OpenNoteMode.EDIT;
-                switchToEditMode();
-                return true;
-            } else if (id == R.id.viewMarkdownMenuItem) {
-                item.setChecked(true);
-                openMode = OpenNoteMode.MARKDOWN_VIEW;
-                switchToViewMarkdownMode();
-                return true;
+        anchor.post(() -> {
+            if (anchor.isLaidOut()) {
+                popup.show();
+                return;
             }
 
-            return false;
+            anchor.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override
+                public void onLayoutChange(View v, int left, int top, int right, int bottom,
+                        int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                    v.removeOnLayoutChangeListener(this);
+                    popup.show();
+                }
+            });
         });
+    }
 
-        nameField.post(popup::show);
+    boolean onOpenModeMenuItemSelected(MenuItem item) {
+        int id = item.getItemId();
+
+        if (id == R.id.editMenuItem) {
+            item.setChecked(true);
+            openMode = OpenNoteMode.EDIT;
+            switchToEditMode();
+            return true;
+        } else if (id == R.id.viewMarkdownMenuItem) {
+            item.setChecked(true);
+            openMode = OpenNoteMode.MARKDOWN_VIEW;
+            switchToViewMarkdownMode();
+            return true;
+        }
+
+        return false;
     }
 
     private void switchToEditMode() {
         openMode = OpenNoteMode.EDIT;
-        nameField.setEnabled(true);
+
+        applyNameFieldState();
+
         textField.setVisibility(View.VISIBLE);
         markdownViewerContainer.setVisibility(View.GONE);
         actionBar.setTitle(getActionBarTitle());
@@ -386,13 +404,24 @@ public final class OpenNoteActivity extends ActivityBase {
 
     private void switchToViewMarkdownMode() {
         openMode = OpenNoteMode.MARKDOWN_VIEW;
-        nameField.setEnabled(false);
+
+        applyNameFieldState();
+
         textField.setVisibility(View.GONE);
 
         markwon.setMarkdown(markdownViewer, textField.getText().toString());
         markdownViewer.setMovementMethod(LinkMovementMethod.getInstance());
         markdownViewerContainer.setVisibility(View.VISIBLE);
         actionBar.setTitle(getActionBarTitle());
+    }
+
+    private void applyNameFieldState() {
+        boolean isEdit = openMode == OpenNoteMode.EDIT;
+
+        nameField.setEnabled(isEdit);
+        nameField.setVisibility(isEdit || nameField.getText().length() > 0
+                ? View.VISIBLE
+                : View.GONE);
     }
 
     @Override
