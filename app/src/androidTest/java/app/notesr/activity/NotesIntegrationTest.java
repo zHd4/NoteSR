@@ -60,6 +60,9 @@ public class NotesIntegrationTest {
     public static void beforeAll() {
         context = ApplicationProvider.getApplicationContext();
 
+        DatabaseProvider.close();
+        context.deleteDatabase(DatabaseProvider.DB_NAME);
+
         FilesUtilsAdapter filesUtils = new FilesUtils();
         var appSecurityService = new AppSecurityService(context);
         CryptoSecrets cryptoSecrets = getTestSecrets();
