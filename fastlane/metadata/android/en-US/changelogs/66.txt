@@ -1,0 +1,11 @@
+Improvements:
+
+• Improved protection of passwords, notes, keys, and search text from other apps and screen overlays.
+• Various internal improvements.
+
+Bug Fixes:
+
+• Fixed an issue where a canceled or failed export could leave an incomplete file behind.
+• Fixed incorrect search results when the search text contained special characters.
+• Fixed an issue where an empty name field appeared when opening a note without a name.
+• Improved how the encryption key is cleared from memory after key setup.
